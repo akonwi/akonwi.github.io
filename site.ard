@@ -526,14 +526,14 @@ fn build_post_page(post: Post) Void!Str {
   let canonical = "https://akonwi.io{post.url}"
 
   let article = `
-  <article class="post post-page">
-  <header class="post-header">
-  <h1>{post.title}</h1>
-  <p class="meta">{format_date(post.date)}</p>
-  </header>
-  <div class="post-content">{post.html}</div>
-  </article>
-  `
+    <article class="post post-page">
+    <header class="post-header">
+    <h1>{post.title}</h1>
+    <p class="meta">{format_date(post.date)}</p>
+    </header>
+    <div class="post-content">{post.html}</div>
+    </article>
+    `
 
   let page = apply_layout(
     layout_tpl,
@@ -558,10 +558,10 @@ fn build_index(posts: [Post]) Void!Str {
   }
 
   let content = `
-  <section class="home">
-  <ul class="posts">{list_html}</ul>
-  </section>
-  `
+    <section class="home">
+    <ul class="posts">{list_html}</ul>
+    </section>
+    `
   let canonical = "https://akonwi.io/"
 
   let page = apply_layout(layout_tpl, "akonwi", content, canonical, "My ramblings...", "blog")
@@ -576,10 +576,10 @@ fn build_page(source_path: Str, output_path: Str, page_title: Str, canonical_pat
   let layout_tpl = try read_text("templates/layout.html")
 
   let content = `
-  <section class="post page-content">
-  <div class="post-content">{html}</div>
-  </section>
-  `
+    <section class="post page-content">
+    <div class="post-content">{html}</div>
+    </section>
+    `
   let canonical = "https://akonwi.io{canonical_path}"
 
   let page = apply_layout(layout_tpl, page_title, content, canonical, "My ramblings...", nav_id)
@@ -594,29 +594,29 @@ fn build_feed(posts: [Post]) Void!Str {
   mut items = ""
   for post in posts {
     items =+ `
-      <item>
-        <title>{xml_escape(post.title)}</title>
-        <link>https://akonwi.io{post.url}</link>
-        <guid>https://akonwi.io{post.url}</guid>
-        <pubDate>{rss_date(post.date)}</pubDate>
-        <description>{xml_escape(post.excerpt)}</description>
-      </item>
-    `
+        <item>
+          <title>{xml_escape(post.title)}</title>
+          <link>https://akonwi.io{post.url}</link>
+          <guid>https://akonwi.io{post.url}</guid>
+          <pubDate>{rss_date(post.date)}</pubDate>
+          <description>{xml_escape(post.excerpt)}</description>
+        </item>
+      `
     items =+ "\n"
   }
 
   let feed = `
-  <?xml version="1.0" encoding="UTF-8"?>
-  <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
-  <channel>
-  <title>{xml_escape("akonwi")}</title>
-  <description>{xml_escape("My ramblings...")}</description>
-  <link>https://akonwi.io</link>
-  <atom:link href="https://akonwi.io/feed.xml" rel="self" type="application/rss+xml"/>
-  <lastBuildDate>{now}</lastBuildDate>
-  {items}</channel>
-  </rss>
-  `
+    <?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+    <channel>
+    <title>{xml_escape("akonwi")}</title>
+    <description>{xml_escape("My ramblings...")}</description>
+    <link>https://akonwi.io</link>
+    <atom:link href="https://akonwi.io/feed.xml" rel="self" type="application/rss+xml"/>
+    <lastBuildDate>{now}</lastBuildDate>
+    {items}</channel>
+    </rss>
+    `
 
   try write_text("dist/feed.xml", feed)
   Result::ok(())
