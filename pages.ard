@@ -1,0 +1,346 @@
+// Routes and page components.
+
+use akonwi_blog/content
+use akonwi_blog/markup
+use dope
+use dope/html as h
+use dram
+use go:strings
+
+let SITE_TITLE = "akonwi"
+let SITE_URL = "https://akonwi.io"
+let DESCRIPTION = "My ramblings..."
+let FONTS = "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+
+// The nav link marked aria-current="page".
+enum Section {
+  Blog,
+  About,
+  Projects,
+  Other,
+}
+
+fn register(app: &mut dram::App) {
+  app.get("/", fn(request: dram::Request, response: &mut dram::Response) {
+    dope::page(response, home(content::posts()))
+  })
+
+  // Pages and posts live at directory URLs (/about/); the slashless form
+  // answers too, since dram matches trailing slashes exactly.
+  for path in ["/about", "/about/"] {
+    app.get(path, fn(request: dram::Request, response: &mut dram::Response) {
+      dope::page(response, markdown_page("About", "/about/", Section::About, content::about()))
+    })
+  }
+  for path in ["/projects", "/projects/"] {
+    app.get(path, fn(request: dram::Request, response: &mut dram::Response) {
+      dope::page(
+        response,
+        markdown_page("Projects", "/projects/", Section::Projects, content::projects()),
+      )
+    })
+  }
+  for path in ["/blog/:slug", "/blog/:slug/"] {
+    app.get(path, fn(request: dram::Request, response: &mut dram::Response) {
+      match content::find(request.param("slug").or("")) {
+        post => dope::page(response, post_page(post)),
+        _ => {
+          not_found(request, response)
+          response.status = 404
+        },
+      }
+    })
+  }
+  for path in ["/tags", "/tags/"] {
+    app.get(path, fn(request: dram::Request, response: &mut dram::Response) {
+      dope::page(response, tags_page(content::tags()))
+    })
+  }
+  for path in ["/tags/:tag", "/tags/:tag/"] {
+    app.get(path, fn(request: dram::Request, response: &mut dram::Response) {
+      let tag = request.param("tag").or("")
+      let posts = content::tagged(tag)
+      match posts.size() == 0 {
+        true => {
+          not_found(request, response)
+          response.status = 404
+        },
+        false => dope::page(response, tag_page(tag, posts)),
+      }
+    })
+  }
+
+  app.get("/feed.xml", fn(request: dram::Request, response: &mut dram::Response) {
+    response.data(
+      200,
+      "application/rss+xml; charset=utf-8",
+      feed(content::published_posts()).bytes(),
+    )
+  })
+}
+
+// Paths that are neither routes nor files, and missing posts and tags.
+// Exported as 404.html. It doesn't echo the path: under `dope export` the
+// request is for a placeholder path.
+fn not_found(request: dram::Request, response: &mut dram::Response) {
+  dope::page(
+    response,
+    layout(
+      "Not found | {SITE_TITLE}",
+      "/404.html",
+      Section::Other,
+      [
+        h::section(
+          class: "post page-content",
+          children: [
+            h::header(class: "post-header", children: [h::h1(text: "Not found")]),
+            h::div(
+              class: "post-content",
+              children: [
+                h::p(
+                  text: "There's nothing at this address. ",
+                  children: [h::a(href: "/", text: "Back to the blog")],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    ),
+  )
+}
+
+// ============================================================
+// Components
+// ============================================================
+
+fn nav_link(label: Str, href: Str, current: Bool) h::Html {
+  h::a(href: href, text: label, attrs: [h::attr_if(current, h::attr("aria-current", "page"))])
+}
+
+fn layout(title: Str, path: Str, section: Section, body: [h::Html]) h::Html {
+  h::document(
+    title,
+    head: [
+      h::meta(name: "description", content: DESCRIPTION),
+      h::link(rel: "canonical", href: "{SITE_URL}{path}"),
+      h::link(rel: "alternate", type_: "application/rss+xml", href: "/feed.xml", title: SITE_TITLE),
+      h::link(rel: "preconnect", href: "https://fonts.googleapis.com"),
+      h::link(rel: "preconnect", href: "https://fonts.gstatic.com", attrs: [h::flag("crossorigin")]),
+      h::stylesheet(FONTS),
+      h::stylesheet("/css/mica.css"),
+      h::stylesheet("/css/style.css"),
+      h::stylesheet("/css/syntax.css"),
+    ],
+    body: [
+      h::el(
+        "m-center",
+        class: "container",
+        children: [
+          h::header(
+            class: "site-header",
+            children: [
+              h::a(class: "wordmark", href: "/", text: SITE_TITLE),
+              h::nav(
+                aria_label: "Primary navigation",
+                children: [
+                  nav_link("blog", "/", section == Section::Blog),
+                  nav_link("about", "/about/", section == Section::About),
+                  nav_link("projects", "/projects/", section == Section::Projects),
+                  h::a(href: "https://github.com/akonwi", target: "_blank", rel: "noreferrer", text: "github"),
+                ],
+              ),
+            ],
+          ),
+          h::main(class: "content", children: body),
+          h::footer(class: "site-footer", children: [h::p(text: "© akonwi · notes on software + life")]),
+        ],
+      ),
+    ],
+  )
+}
+
+fn post_row(post: content::Post) h::Html {
+  h::li(
+    class: "post-row",
+    children: [
+      h::a(
+        href: post.url(),
+        children: [
+          h::span(class: "post-date", text: content::format_date(post.date)),
+          h::span(
+            class: "post-title",
+            text: post.title,
+            children: [h::when(not post.published, h::span(class: "draft-badge", text: "draft"))],
+          ),
+        ],
+      ),
+    ],
+  )
+}
+
+fn post_list(posts: [content::Post]) h::Html {
+  h::ul(class: "posts", children: [h::each(posts, post_row)])
+}
+
+fn home(posts: [content::Post]) h::Html {
+  layout(SITE_TITLE, "/", Section::Blog, [h::section(class: "home", children: [post_list(posts)])])
+}
+
+fn tag_links(post: content::Post) h::Html {
+  let links = &mut List::new<h::Html>()
+  for category, index in post.categories {
+    if index > 0 {
+      links.push(h::text(", "))
+    }
+    let slug = content::tag_slug(category)
+    links.push(h::a(href: "/tags/{slug}/", text: category))
+  }
+  h::when(
+    post.categories.size() > 0,
+    h::p(class: "meta post-tags", children: [h::text("Tags: "), h::fragment(links.*)]),
+  )
+}
+
+fn post_page(post: content::Post) h::Html {
+  layout(
+    "{post.title} | {SITE_TITLE}",
+    post.url(),
+    Section::Blog,
+    [
+      h::article(
+        class: "post post-page",
+        children: [
+          h::header(
+            class: "post-header",
+            children: [
+              h::h1(text: post.title),
+              h::p(
+                class: "meta",
+                text: content::format_date(post.date),
+                children: [h::when(not post.published, h::span(class: "draft-badge", text: "draft"))],
+              ),
+              tag_links(post),
+            ],
+          ),
+          h::div(class: "post-content", children: [markup::render(post.body)]),
+        ],
+      ),
+    ],
+  )
+}
+
+fn markdown_page(name: Str, path: Str, section: Section, source: Str) h::Html {
+  layout(
+    "{name} | {SITE_TITLE}",
+    path,
+    section,
+    [
+      h::section(
+        class: "post page-content",
+        children: [h::div(class: "post-content", children: [markup::render(source)])],
+      ),
+    ],
+  )
+}
+
+fn tag_page(tag: Str, posts: [content::Post]) h::Html {
+  layout(
+    "{tag} | {SITE_TITLE}",
+    "/tags/{tag}/",
+    Section::Blog,
+    [
+      h::section(
+        class: "home",
+        children: [
+          h::header(
+            class: "post-header",
+            children: [
+              h::h1(text: tag),
+              h::p(
+                class: "meta post-tags",
+                children: [
+                  h::text("{posts.size()} {plural(posts.size())} · "),
+                  h::a(href: "/tags/", text: "all tags"),
+                ],
+              ),
+            ],
+          ),
+          post_list(posts),
+        ],
+      ),
+    ],
+  )
+}
+
+fn tags_page(tags: [content::Tag]) h::Html {
+  layout(
+    "Tags | {SITE_TITLE}",
+    "/tags/",
+    Section::Blog,
+    [
+      h::section(
+        class: "home",
+        children: [
+          h::header(class: "post-header", children: [h::h1(text: "Tags")]),
+          h::ul(
+            class: "posts",
+            children: [
+              h::each(tags, fn(tag: content::Tag) h::Html {
+                h::li(
+                  class: "post-row",
+                  children: [
+                    h::a(
+                      href: "/tags/{tag.name}/",
+                      children: [
+                        h::span(class: "post-date", text: "{tag.posts.size()} {plural(tag.posts.size())}"),
+                        h::span(class: "post-title", text: tag.name),
+                      ],
+                    ),
+                  ],
+                )
+              }),
+            ],
+          ),
+        ],
+      ),
+    ],
+  )
+}
+
+private fn plural(count: Int) Str {
+  match count == 1 {
+    true => "post",
+    false => "posts",
+  }
+}
+
+// ============================================================
+// RSS
+// ============================================================
+
+fn xml_escape(s: Str) Str {
+  mut out = s.replace_all("&", "&amp;")
+  out = out.replace_all("<", "&lt;")
+  out = out.replace_all(">", "&gt;")
+  out = out.replace_all("\"", "&quot;")
+  out
+}
+
+// RSS 2.0 for published posts, newest first. Links and guids keep the old
+// slashless form (https://akonwi.io/blog/<slug>) so readers don't see every
+// item as new.
+fn feed(posts: [content::Post]) Str {
+  let items = &mut List::new<Str>()
+  for post in posts {
+    let link = "{SITE_URL}/blog/{post.slug}"
+    items.push(
+      "  <item>\n    <title>{xml_escape(post.title)}</title>\n    <link>{link}</link>\n    <guid>{link}</guid>\n    <pubDate>{content::rss_date(post.date)}</pubDate>\n    <description>{xml_escape(post.excerpt)}</description>\n  </item>\n",
+    )
+  }
+  let last_build = match posts.at(0) {
+    newest => content::rss_date(newest.date),
+    _ => "",
+  }
+  "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\">\n<channel>\n<title>{xml_escape(SITE_TITLE)}</title>\n<description>{xml_escape(DESCRIPTION)}</description>\n<link>{SITE_URL}</link>\n<atom:link href=\"{SITE_URL}/feed.xml\" rel=\"self\" type=\"application/rss+xml\"/>\n<lastBuildDate>{last_build}</lastBuildDate>\n{strings::Join(items.*, "")}</channel>\n</rss>\n"
+}

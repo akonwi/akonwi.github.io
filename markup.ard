@@ -1,0 +1,109 @@
+// Markdown to HTML with dope/markdown, keeping the author's raw HTML blocks.
+//
+// dope's renderer drops raw HTML (right for untrusted input, but these posts
+// are the author's own and embed gists with <div><script>). Each top-level
+// HTML block is swapped for a placeholder paragraph before rendering and
+// put back afterwards.
+
+use dope/html as h
+use dope/markdown
+use go:regexp
+use go:strings
+
+private fn placeholder(token: Str, index: Int) Str {
+  "{token}N{index}E"
+}
+
+struct Extracted {
+  markdown: Str,
+  blocks: [Str],
+  // A prefix that doesn't occur in the source, so placeholders can't collide
+  // with authored text.
+  token: Str,
+}
+
+// An open code fence: its character (` or ~) and length.
+struct Fence {
+  marker: Str,
+  size: Int,
+}
+
+// Replace HTML blocks (lines starting with a block-level tag, outside code
+// fences, up to the next blank line) with placeholders.
+fn extract_html_blocks(source: Str) Extracted {
+  let text = strings::ReplaceAll(source, "\r\n", "\n")
+  mut token = "BLOGRAWHTML"
+  while strings::Contains(text, token) {
+    token = "{token}X"
+  }
+  let fence_line = regexp::MustCompile("^ {{0,3}}(`{{3,}}|~{{3,}})(.*)$")
+  let block_tags = "div|script|noscript|iframe|figure|table|details|section|video|audio|blockquote|pre|ul|ol|p"
+  let html_start = regexp::MustCompile("^ {{0,3}}</?({block_tags})[\\s>/]")
+  let out = &mut List::new<Str>()
+  let blocks = &mut List::new<Str>()
+  mut fence: Fence? = Maybe::new()
+  mut in_html = false
+  mut block = ""
+  for line in strings::Split(text, "\n") {
+    if in_html {
+      if strings::TrimSpace(line).is_empty() {
+        out.push(placeholder(token, blocks.size()))
+        blocks.push(block)
+        out.push("")
+        in_html = false
+      } else {
+        block = "{block}\n{line}"
+      }
+    } else {
+      let found = fence_line.FindStringSubmatch(line)
+      let run = found.at(1).or("")
+      let rest = found.at(2).or("")
+      match fence {
+        open => {
+          // Closed only by the same character, at least as long, and nothing after.
+          if run.starts_with(open.marker) and run.size() >= open.size and strings::TrimSpace(rest).is_empty() {
+            fence = Maybe::new()
+          }
+          out.push(line)
+        },
+        _ => {
+          if run.size() >= 3 {
+            fence = Maybe::new(Fence{marker: run.slice(end: 1).or(""), size: run.size()})
+            out.push(line)
+          } else if html_start.MatchString(line) {
+            in_html = true
+            block = line
+            out.push("")
+          } else {
+            out.push(line)
+          }
+        },
+      }
+    }
+  }
+  if in_html {
+    out.push(placeholder(token, blocks.size()))
+    blocks.push(block)
+  }
+  Extracted{
+    markdown: strings::Join(out.*, "\n"),
+    blocks: blocks.*,
+    token: token,
+  }
+}
+
+fn to_html(source: Str) Str!Str {
+  let extracted = extract_html_blocks(source)
+  mut rendered = try markdown::to_html(extracted.markdown)
+  for block, index in extracted.blocks {
+    rendered = strings::Replace(rendered, "<p>{placeholder(extracted.token, index)}</p>", block, 1)
+  }
+  Result::ok(rendered)
+}
+
+fn render(source: Str) h::Html {
+  match to_html(source) {
+    ok(markup) => h::raw(markup),
+    err(message) => h::p(class: "markdown-error", text: message),
+  }
+}

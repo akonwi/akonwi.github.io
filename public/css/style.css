@@ -177,3 +177,25 @@
     gap: 0.15rem;
   }
 }
+
+/* ---- tags + drafts ---- */
+
+.post-tags a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.post-tags a:hover {
+  color: var(--color-accent);
+}
+
+/* unpublished posts, shown only with BLOG_DRAFTS=1 under `dope dev` */
+.draft-badge {
+  margin-inline-start: var(--space-xs);
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-accent);
+}

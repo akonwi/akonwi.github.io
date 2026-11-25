@@ -1,0 +1,397 @@
+// Posts and pages: embedded Markdown, the slug and date rules for post
+// filenames, front matter, and excerpts.
+
+use ard/embed
+
+use dope
+use dope/markdown
+use go:os
+use go:regexp
+use go:strings
+use go:time
+
+let posts_dir = embed::fs(["posts"])
+let about_source = embed::text("pages/about.md")
+let projects_source = embed::text("pages/projects.md")
+
+struct Post {
+  slug: Str,
+  title: Str,
+  // RFC 3339 from the front matter `date`, else YYYY-MM-DD from the filename.
+  date: Str,
+  categories: [Str],
+  published: Bool,
+  body: Str,
+  excerpt: Str,
+}
+
+impl Post {
+  fn url() Str {
+    "/blog/{self.slug}/"
+  }
+}
+
+struct Tag {
+  name: Str,
+  posts: [Post],
+}
+
+// ============================================================
+// Filenames: YYYY-M-D-slug.md or YYYY-MM-DD-slug.markdown
+// ============================================================
+
+fn remove_ext(filename: Str) Str {
+  match {
+    filename.ends_with(".markdown") => filename.replace_all(".markdown", ""),
+    filename.ends_with(".md") => filename.replace_all(".md", ""),
+    _ => filename,
+  }
+}
+
+fn extract_slug(filename: Str) Str!Str {
+  let parts = strings::Split(remove_ext(filename), "-")
+  match parts.size() < 4 {
+    true => Result::err("Filename {filename} has fewer than 4 dash-separated parts"),
+    false => {
+      mut slug = ""
+      for part, i in parts {
+        if i >= 3 {
+          if not slug == "" {
+            slug =+ "-"
+          }
+          slug =+ part
+        }
+      }
+      Result::ok(slug)
+    },
+  }
+}
+
+fn extract_date(filename: Str) Str!Str {
+  let parts = strings::Split(remove_ext(filename), "-")
+  match parts.size() < 3 {
+    true => Result::err("Filename {filename} has fewer than 3 dash-separated parts"),
+    false => {
+      let year = parts.at(0).or("")
+      mut month = parts.at(1).or("")
+      mut day = parts.at(2).or("")
+      if month.size() == 1 {
+        month = "0{month}"
+      }
+      if day.size() == 1 {
+        day = "0{day}"
+      }
+      Result::ok("{year}-{month}-{day}")
+    },
+  }
+}
+
+// ============================================================
+// Dates
+// ============================================================
+
+fn month_name(month_str: Str) Str {
+  match month_str {
+    "01" => "Jan",
+    "02" => "Feb",
+    "03" => "Mar",
+    "04" => "Apr",
+    "05" => "May",
+    "06" => "Jun",
+    "07" => "Jul",
+    "08" => "Aug",
+    "09" => "Sep",
+    "10" => "Oct",
+    "11" => "Nov",
+    "12" => "Dec",
+    _ => month_str,
+  }
+}
+
+private fn strip_time(date_str: Str) Str {
+  match date_str.contains("T") {
+    true => strings::Split(date_str, "T").at(0).or(date_str),
+    false => date_str,
+  }
+}
+
+private fn strip_leading_zero(day_str: Str) Str {
+  match day_str.starts_with("0") {
+    true => strings::TrimPrefix(day_str, "0"),
+    false => day_str,
+  }
+}
+
+// "2015-04-09" or "2015-04-09T16:30:00Z" -> "Apr 9, 2015"
+fn format_date(date_str: Str) Str {
+  let parts = strings::Split(date_str, "-")
+  match parts.size() < 3 {
+    true => date_str,
+    false => {
+      let year = parts.at(0).or("")
+      let month = month_name(parts.at(1).or(""))
+      let day = strip_leading_zero(strip_time(parts.at(2).or("")))
+      "{month} {day}, {year}"
+    },
+  }
+}
+
+// "2017-04-20T18:36:00Z" -> "20 Apr 2017 00:00:00 GMT", as the old feed did.
+fn rss_date(date_str: Str) Str {
+  let parts = strings::Split(date_str, "-")
+  match parts.size() < 3 {
+    true => date_str,
+    false => {
+      let year = parts.at(0).or("")
+      let month = month_name(parts.at(1).or(""))
+      let day = strip_time(parts.at(2).or(""))
+      "{day} {month} {year} 00:00:00 GMT"
+    },
+  }
+}
+
+// A front matter date ("2013-08-14 21:33", "2013-08-14", RFC 3339) as
+// RFC 3339, or "" when it doesn't parse.
+fn parse_date_value(value: Str) Str {
+  mut date_iso = ""
+  for format in ["2006-01-02 15:04", "2006-01-02", time::RFC3339] {
+    if date_iso.is_empty() {
+      match time::Parse(format, value) {
+        ok(parsed) => { date_iso = parsed.Format(time::RFC3339) },
+        err => (),
+      }
+    }
+  }
+  date_iso
+}
+
+// ============================================================
+// Front matter
+// ============================================================
+
+// The `- item` lines under `key:` in the front matter. dope's
+// markdown::parse reads only `key: value` lines, so lists are read here.
+fn front_matter_list(source: Str, key: Str) [Str] {
+  let items = &mut List::new<Str>()
+  let text = strings::TrimSpace(strings::ReplaceAll(source, "\r\n", "\n"))
+  if text.starts_with("---") {
+    let sections = strings::SplitN(strings::TrimPrefix(text, "---"), "\n---", 2)
+    if sections.size() == 2 {
+      mut in_key = false
+      for raw_line in strings::Split(sections.at(0).or(""), "\n") {
+        let line = strings::TrimSpace(raw_line)
+        if line.starts_with("- ") or line == "-" {
+          if in_key {
+            let item = strings::Trim(strings::TrimSpace(strings::TrimPrefix(line, "-")), "\"'")
+            if not item.is_empty() {
+              items.push(item)
+            }
+          }
+        } else if not line.is_empty() {
+          in_key = line == "{key}:"
+        }
+      }
+    }
+  }
+  items.*
+}
+
+// `published: false` (or a list holding `false`) hides a post; anything but
+// "true" counts as unpublished, as before.
+fn is_published(scalar: Str, list: [Str]) Bool {
+  let value = match scalar.is_empty() {
+    true => strings::Join(list, ""),
+    false => scalar,
+  }
+  match value.is_empty() {
+    true => true,
+    false => value == "true",
+  }
+}
+
+// ============================================================
+// Excerpts (feed descriptions)
+// ============================================================
+
+fn strip_markdown(source: Str) Str {
+  let code_blocks = regexp::MustCompile("```[\\s\\S]*?```")
+  let inline_code = regexp::MustCompile("`([^`]+)`")
+  let images = regexp::MustCompile("!\\[[^\\]]*\\]\\([^\\)]*\\)")
+  let links = regexp::MustCompile("\\[([^\\]]+)\\]\\([^\\)]*\\)")
+  let headings = regexp::MustCompile("^#+\\s+")
+  let emphasis = regexp::MustCompile("[*_~]")
+  let whitespace = regexp::MustCompile("\\s+")
+
+  mut plain = code_blocks.ReplaceAllString(source, "")
+  plain = inline_code.ReplaceAllString(plain, "$1")
+  plain = images.ReplaceAllString(plain, "")
+  plain = links.ReplaceAllString(plain, "$1")
+  plain = headings.ReplaceAllString(plain, "")
+  plain = emphasis.ReplaceAllString(plain, "")
+  plain = whitespace.ReplaceAllString(plain, " ")
+  strings::TrimSpace(plain)
+}
+
+// The first 217 bytes and an ellipsis.
+fn truncate_excerpt(text: Str) Str {
+  let excerpt = text.slice(end: 217).expect("excerpt length checked")
+  "{excerpt}..."
+}
+
+// Plain text of the first paragraph that isn't a heading, up to 220 bytes.
+fn extract_excerpt(body: Str) Str {
+  mut excerpt = ""
+  for block in strings::Split(body, "\n\n") {
+    let trimmed = strings::TrimSpace(block)
+    if excerpt.is_empty() and (not trimmed.is_empty()) and (not trimmed.starts_with("#")) {
+      let plain = strip_markdown(trimmed)
+      if not plain.is_empty() {
+        excerpt = match plain.size() <= 220 {
+          true => plain,
+          false => truncate_excerpt(plain),
+        }
+      }
+    }
+  }
+  excerpt
+}
+
+// ============================================================
+// Loading
+// ============================================================
+
+fn parse_post(filename: Str, source: Str) Post!Str {
+  let doc = markdown::parse(source)
+  let slug = try extract_slug(filename)
+  let file_date = try extract_date(filename)
+  let date_iso = parse_date_value(doc.get("date", ""))
+  let body = strings::TrimSpace(doc.body)
+  Result::ok(
+    Post{
+      slug: slug,
+      title: doc.get("title", slug),
+      date: match date_iso.is_empty() {
+        true => file_date,
+        false => date_iso,
+      },
+      categories: front_matter_list(source, "categories"),
+      published: is_published(doc.get("published", ""), front_matter_list(source, "published")),
+      body: body,
+      excerpt: extract_excerpt(body),
+    },
+  )
+}
+
+// Whether unpublished posts are shown: only when BLOG_DRAFTS=1 and the
+// app isn't being exported, so drafts can never reach the static site.
+fn drafts_enabled() Bool {
+  (not dope::exporting()) and os::Getenv("BLOG_DRAFTS") == "1"
+}
+
+// Newest first; ties by slug so the order is stable.
+fn newest_first(a: Post, b: Post) Bool {
+  let by_date = strings::Compare(a.date, b.date)
+  match by_date == 0 {
+    true => strings::Compare(a.slug, b.slug) < 0,
+    false => by_date > 0,
+  }
+}
+
+// Every post, published or not, newest first.
+fn all_posts() [Post] {
+  let found = &mut List::new<Post>()
+  for entry in posts_dir.read_dir("posts").expect("embedded posts") {
+    let name = entry.name
+    if (not entry.is_dir) and (name.ends_with(".md") or name.ends_with(".markdown")) {
+      let source = posts_dir.read_text("posts/{name}").expect("embedded post")
+      found.push(parse_post(name, source).expect("post {name}"))
+    }
+  }
+  found.sort(newest_first)
+  found.*
+}
+
+// The posts the site shows: published ones, plus drafts when enabled.
+fn posts() [Post] {
+  let show_drafts = drafts_enabled()
+  let visible = &mut List::new<Post>()
+  for post in all_posts() {
+    if post.published or show_drafts {
+      visible.push(post)
+    }
+  }
+  visible.*
+}
+
+// Published posts only, whatever the mode (the feed).
+fn published_posts() [Post] {
+  let published = &mut List::new<Post>()
+  for post in all_posts() {
+    if post.published {
+      published.push(post)
+    }
+  }
+  published.*
+}
+
+fn find(slug: Str) Post? {
+  mut found: Post? = Maybe::new()
+  for post in posts() {
+    if post.slug == slug {
+      found = Maybe::new(post)
+    }
+  }
+  found
+}
+
+// The URL segment for a category: lowercase, spaces as dashes.
+fn tag_slug(name: Str) Str {
+  strings::ReplaceAll(strings::ToLower(strings::TrimSpace(name)), " ", "-")
+}
+
+// Every category of the visible posts, alphabetically, with its posts.
+fn tags() [Tag] {
+  let seen = &mut Map::new<Bool>()
+  let names = &mut List::new<Str>()
+  for post in posts() {
+    for category in post.categories {
+      let slug = tag_slug(category)
+      if seen.get(slug).is_none() {
+        seen.set(slug, true)
+        names.push(slug)
+      }
+    }
+  }
+  names.sort(fn(a: Str, b: Str) Bool {
+    strings::Compare(a, b) < 0
+  })
+  let found = &mut List::new<Tag>()
+  for name in names.* {
+    found.push(Tag{name: name, posts: tagged(name)})
+  }
+  found.*
+}
+
+fn tagged(slug: Str) [Post] {
+  let matches = &mut List::new<Post>()
+  for post in posts() {
+    mut hit = false
+    for category in post.categories {
+      if tag_slug(category) == slug {
+        hit = true
+      }
+    }
+    if hit {
+      matches.push(post)
+    }
+  }
+  matches.*
+}
+
+fn about() Str {
+  about_source
+}
+
+fn projects() Str {
+  projects_source
+}
