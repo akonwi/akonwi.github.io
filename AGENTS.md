@@ -2,130 +2,70 @@
 Repository guidance for coding agents working in this project.
 
 ## Repository Snapshot
-- Framework: **Ard** static site generator (custom, compiled to Go).
-- Purpose: Personal blog/site with posts, pages, and RSS.
-- Content source: markdown in `posts/` and `pages/`.
-- Build output: `dist/` directory.
-- SSG source: `site.ard` (Ard with direct Go standard-library imports). Requires Ard >= 0.45.
+- Framework: **dope** (full-stack web framework for Ard, on the Dram HTTP framework), exported to static files with `dope export`.
+- Purpose: personal blog at https://akonwi.io — posts, pages, tags, and RSS.
+- Content source: Markdown in `posts/` and `pages/`, embedded into the app.
+- Build output: `dist/` (from `dope export`, gitignored).
+- Requires Ard >= 0.49.0, Go, and the `dope` CLI v0.2.0 (the CLI and the dope library must be the same version).
 
-## URL Requirements
-- Blog posts: `/blog/:title` (slug derived from filename).
-- Static pages: `/about/`, `/projects/`.
-- RSS feed: `/feed.xml`.
+## URLs
+- `/` — post index, newest first.
+- `/blog/<slug>/` — posts; the slug is the filename after the date (`2014-7-27-typescript-.md` -> `typescript-`).
+- `/about/`, `/projects/` — from `pages/about.md`, `pages/projects.md`.
+- `/tags/` and `/tags/<tag>/` — one page per front matter category (lowercased, spaces as `-`).
+- `/feed.xml` — RSS 2.0, published posts only. Item links/guids stay slashless (`https://akonwi.io/blog/<slug>`) so readers don't see old items as new.
+- `/404.html` — the not-found page (the app's not-found handler, exported by `dope export`).
+- `/css/*`, `/CNAME` — from `public/`.
+- Canonical URLs use `https://akonwi.io` and the trailing-slash form.
 
-## Directory Conventions
+## Layout
+- `main.ard` — entry point: registers routes, serves `public/`, sets the 404 handler, `dope::listen`.
+- `pages.ard` — routes, the layout (head, nav with `aria-current`, footer), page components (dope/html), and the RSS feed.
+- `content.ard` — embedded posts/pages, filename slug/date rules, front matter (title, date, `categories` list, `published`), excerpts, tags, drafts.
+- `markup.ard` — Markdown rendering via `dope/markdown` (goldmark), keeping top-level raw HTML blocks such as gist embeds.
+- `blog_test.ard` — Ard unit tests.
+- `e2e/check.mjs` — checks an export: baseline URLs, no drafts, feed, tags, 404, internal links, plus a Playwright pass.
+- `public/css/{mica,style,syntax}.css`, `public/CNAME` — static files, compiled into the binary.
+- `gen/`, `.dope-entry.ard`, `ard-out/`, `akonwi_blog`, `dist/` — generated, never committed.
 
-### Content
-- `posts/` — blog post markdown files. Filename format: `YYYY-M-D-slug.md` or `YYYY-MM-DD-slug.markdown`.
-- `pages/` — static page markdown (about.md, projects.md). No frontmatter required.
-
-### SSG
-- `site.ard` — main SSG program (Ard source). Contains data types, template rendering, build functions, and unit tests.
-- `ard.toml` — Ard project config.
-- `templates/layout.html` — full HTML shell with `@@title@@`, `@@content@@`, `@@canonical_url@@`, `@@description@@` placeholders.
-- `templates/post-card.html` — post list item partial with `@@url@@`, `@@title@@`, `@@date@@`, `@@excerpt@@` placeholders.
-
-### Static assets
-- `css/style.css` — main site styles (layout, typography, responsive). Converted from previous SASS.
-- `css/syntax.css` — highlight.js syntax highlighting overrides.
-- `dist/` — build output (gitignored).
-
-## Build Commands
-Primary development commands (run from repo root):
+## Commands
 ```bash
-ard build site.ard --out site-gen                # compile SSG to native binary
-./site-gen                                         # generate dist/
-ard test site.ard                                  # run 23 unit tests
+BLOG_DRAFTS=1 dope dev --port 3000   # live-reloading dev server, drafts visible
+dope dev                             # same, drafts hidden
+dope export                          # static site into dist/ (fails on broken links)
+ard test blog_test.ard               # unit tests
+ard format --check .                 # formatting
+python3 -m http.server 8000 -d dist  # serve the export, then:
+BLOG_URL=http://127.0.0.1:8000 bun e2e/check.mjs   # needs playwright resolvable from the cwd
 ```
+`package.json` has the same as `bun run dev|export|test|check|clean`.
 
-Package.json scripts:
-```bash
-bun run build    # builds and runs site-gen
-bun run test     # runs ard test
-bun run clean    # removes dist/, site-gen, ard-out/
-```
+Dependencies are Ard Git dependencies in `ard.toml`/`ard.lock`: dope `v0.2.0` and Dram at the commit dope pins (`9354b7f`). Update them together (`ard add github.com/akonwi/dope@vX.Y.Z`, then Dram at that release's pinned commit), along with the `dope` CLI.
 
-Current quality gate:
-- `ard test site.ard` must pass (23 tests: slugs, dates, frontmatter, Markdown, templates, XML escaping).
-- `ard build site.ard --out site-gen` must succeed.
-- `./site-gen` must complete without errors.
+## Deploy
+`.github/workflows/deploy.yml` still runs the old `ard run site.ard` generator and is **pending**: dope's repository is private, so CI can't fetch it yet. Until it's updated, the workflow will fail on `master` with this branch merged. The intended pipeline is: install Ard + the dope CLI, `dope export`, upload `dist/` to Pages.
 
-## Running a Single Test
-Ard's test framework supports filtering:
-```bash
-ard test site.ard --filter test_extract_slug    # run tests matching "test_extract_slug"
-ard test site.ard --filter test_format_date     # run tests matching "test_format_date"
-```
+## Content
+- Post filenames: `YYYY-M-D-slug.md` or `YYYY-MM-DD-slug.markdown`. Slug and fallback date come from the filename; keep the rules in `content.ard` stable (URLs depend on them).
+- Front matter: `title`, `date` (`2013-08-14 21:33`, `2013-08-14`, or RFC 3339), `categories` as a YAML list (`- tag` lines), `published: false` for drafts.
+- Drafts are shown only when `BLOG_DRAFTS` is set and the app isn't running under `dope export` (`dope::exporting()`), so they can never reach `dist/`.
+- `pages/*.md` have no front matter.
+- Raw HTML in Markdown: dope's renderer drops it; `markup.ard` passes top-level HTML blocks (a line starting with `<div`, `<script`, ... up to a blank line, outside code fences) through unchanged. Inline HTML inside a paragraph is still dropped.
 
-## Code Style Guidelines
-
-### General Editing
-- Make minimal, focused diffs.
-- Keep route behavior stable unless explicitly requested.
-- Preserve existing architecture and file placement.
-- Avoid unrelated refactors in feature/bugfix changes.
-
-### Ard Source (`site.ard`)
-- Import Ard and Go standard-library modules at top with `use`; Ard supports direct Go imports such as `use go:os`.
-- Keep frontmatter parsing, Markdown rendering, and site generation in Ard.
-- Define `struct` types before functions that use them.
-- Functions must be defined before they are called (no hoisting).
-- Return types: `Void!Str` for fallible functions, `Str` for pure functions.
-- Use `try` for error propagation, `match` on `Result` for error handling.
-- End `Void!Str` functions with `Result::ok(())`.
-- Use `match` on Bool for conditional returns (not `if` as expression).
-- Function calls with string literal args inside `{interpolation}` are now supported (fixed in v0.18.0).
-- Use `for item in list` or `for item, index in list` for iteration.
-- Use `not` for negation, `or` for logical-or (not `!` or `||`).
-- No `return` keyword — last expression is the return value.
-- No `continue` keyword — use nested `if` instead.
-
-### Direct Go Interop
-- Prefer direct Go standard-library imports over project FFI shims.
-- Go `(T, error)` functions map to Ard `T!Str` and should use `try` for propagation.
-- Go byte slices map to `[Byte]`; convert text with `Str::from(bytes)` and `text.bytes()`.
-
-### Templates
-- Use `@@placeholder@@` syntax (not `{{...}}` — Ard interprets `{}` as interpolation).
-- Placeholders: `@@title@@`, `@@content@@`, `@@canonical_url@@`, `@@description@@`.
-- Header and footer are inlined in `layout.html`, not separate partials.
-- `post-card.html` is a separate partial since it's reused in the index loop.
-
-### Testing
-- Tests are co-located in `site.ard` as `test fn` returning `Void!Str`.
-- Use `use ard/testing` for `assert(condition, message)`, `pass()`, `fail(message)`.
-- Use `try testing::assert(...)` to propagate failures.
-- Test pure functions (string manipulation, date formatting, template replacement).
-- Integration tests (file I/O, extern calls) are run via the build pipeline.
+## Code Style
+### Ard
+- Run `ard format .` and `ard test blog_test.ard` after changes.
+- Pages are functions returning `h::Html` (`use dope/html as h`); use `h::attr_if`, `h::when`, `h::each` instead of `match`/`if` inside lists.
+- `{` in any string is interpolation; write a literal brace as `{{` or `}}` (e.g. the regex quantifier `{{0,3}}`).
+- Use `match` for conditional values (no `if` expression in `let`); `not` binds to everything on its right, so write `(not a) and b`.
+- Prefer direct Go standard-library imports (`use go:strings`) over FFI.
+- Fallible functions return `T!Str` and use `try`.
 
 ### CSS
-- `css/style.css` is plain CSS (no preprocessor). Converted from prior SASS.
-- `css/syntax.css` handles highlight.js code block styles.
-- Keep light/dark mode via `@media (prefers-color-scheme: ...)`.
-- Use CSS custom properties for theming (`--bg`, `--fg`, `--accent`, etc.).
-
-### Naming Conventions
-- Slugs are lowercase hyphenated, derived from post filename.
-- CSS class names are lowercase kebab-case.
-- Ard function/type names use snake_case.
-
-### Error Handling
-- Fallible functions return `Result<T, Str>` and use `try` to propagate.
-- Frontmatter parsing errors are converted to `Str` via `decode::flatten(errs)`.
-- Build functions surface errors with context ("title: ...", "body: ...").
-- The `main` function catches and prints errors: `try build_site() -> err { io::print(err) }`.
-
-## URL and Routing Requirements
-- Blog post URLs: `/blog/:title` where `:title` matches the slug from filename.
-- About page: `/about/` (rendered from `pages/about.md`).
-- Projects page: `/projects/` (rendered from `pages/projects.md`).
-- RSS feed: `/feed.xml`.
-- Canonical URLs use `https://akonwi.io`.
+- `public/css/style.css` is plain CSS on top of mica (`mica.css`, updated with `bun run update-mica`). Keep light/dark via mica's `light-dark()` roles.
+- Class names are kebab-case.
 
 ## Agent Workflow Expectations
-- Inspect nearby files for local conventions before editing.
-- Run `ard test site.ard` after changes.
-- Run `ard build site.ard --out site-gen && ./site-gen` for full verification.
-- Call out assumptions and unverified behavior in your handoff.
-- Do not commit generated output (`dist/`, `site-gen`, `ard-out/`) unless explicitly requested.
-- New template placeholders must use `@@name@@` syntax and be added to `apply_layout()` or `apply_post_card()`.
+- Make minimal, focused diffs; keep URLs stable.
+- Verify with `ard test blog_test.ard`, `dope export`, and `e2e/check.mjs`.
+- Do not commit generated output.
