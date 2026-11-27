@@ -60,6 +60,7 @@ describe("Thing", () => {
 Running `jest` will now execute those tests. Awesome! My component is tested now. It's time to rebuild my project and try it out in chrome so I run `grunt browserify` and I get some weird error that looks like this:
 
 > ReferenceError: [BABEL] /Users/angoh/stuff/project/src/another-file.jsx: Unknown option: /Users/angoh/stuff/project/.babelrc.presets while parsing file: /Users/angoh/stuff/project/src/another-file.jsx
+
 Warning: Error running grunt-browserify. Use --force to continue.
 
 It seems browserify doesn't understand my `.babelrc` options because I've just created one and I didn't use one before. Well I just need to `yarn upgrade browserify babelify` to get the latest because it has been a while since I created this project and the babel ecosystem has surely changed a lot. After that, I could rebuild the extension and try it out in Chrome.
