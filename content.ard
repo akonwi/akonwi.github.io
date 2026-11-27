@@ -4,7 +4,6 @@
 use ard/embed
 
 use dope
-use dope/markdown
 use go:os
 use go:regexp
 use go:strings
@@ -169,31 +168,90 @@ fn parse_date_value(value: Str) Str {
 // Front matter
 // ============================================================
 
-// The `- item` lines under `key:` in the front matter. dope's
-// markdown::parse reads only `key: value` lines, so lists are read here.
-fn front_matter_list(source: Str, key: Str) [Str] {
-  let items = &mut List::new<Str>()
-  let text = strings::TrimSpace(strings::ReplaceAll(source, "\r\n", "\n"))
-  if text.starts_with("---") {
-    let sections = strings::SplitN(strings::TrimPrefix(text, "---"), "\n---", 2)
-    if sections.size() == 2 {
-      mut in_key = false
-      for raw_line in strings::Split(sections.at(0).or(""), "\n") {
+// What the posts use of YAML front matter, between `---` fences:
+// `key: value` lines (values trimmed, quotes dropped) and lists, a `key:`
+// line followed by `- item` lines.
+//
+//     ---
+//     title: "Rails..."
+//     date: 2013-08-14 21:33
+//     categories:
+//     - rails
+//     ---
+struct FrontMatter {
+  values: [Str: Str],
+  items: [ListItem],
+  body: Str,
+}
+
+// One `- item` line, under the list `key:`.
+struct ListItem {
+  key: Str,
+  value: Str,
+}
+
+impl FrontMatter {
+  // A `key: value` value, or `fallback` when absent.
+  fn get(key: Str, fallback: Str) Str {
+    self.values.get(key).or(fallback)
+  }
+
+  // The items of the list `key`, in order.
+  fn list(key: Str) [Str] {
+    let found = &mut List::new<Str>()
+    for item in self.items {
+      if item.key == key {
+        found.push(item.value)
+      }
+    }
+    found.*
+  }
+}
+
+private fn unquote(value: Str) Str {
+  strings::Trim(strings::TrimSpace(value), "\"'")
+}
+
+// Split the front matter from the Markdown body. A source without front
+// matter is all body.
+fn front_matter(source: Str) FrontMatter {
+  let text = strings::ReplaceAll(source, "\r\n", "\n")
+  let values = &mut Map::new<Str>()
+  let items = &mut List::new<ListItem>()
+  mut body = text
+  if strings::HasPrefix(text, "---\n") {
+    let parts = strings::SplitN(strings::TrimPrefix(text, "---\n"), "\n---\n", 2)
+    if parts.size() == 2 {
+      body = parts.at(1).or("")
+      // The key of the list being read, or "" outside a list.
+      mut list_key = ""
+      for raw_line in strings::Split(parts.at(0).or(""), "\n") {
         let line = strings::TrimSpace(raw_line)
-        if line.starts_with("- ") or line == "-" {
-          if in_key {
-            let item = strings::Trim(strings::TrimSpace(strings::TrimPrefix(line, "-")), "\"'")
-            if not item.is_empty() {
-              items.push(item)
-            }
+        if line == "-" or line.starts_with("- ") {
+          let value = unquote(strings::TrimPrefix(line, "-"))
+          if (not list_key.is_empty()) and not value.is_empty() {
+            items.push(ListItem{key: list_key, value: value})
           }
         } else if not line.is_empty() {
-          in_key = line == "{key}:"
+          let pair = strings::SplitN(line, ":", 2)
+          let key = strings::TrimSpace(pair.at(0).or(""))
+          let value = unquote(pair.at(1).or(""))
+          list_key = match pair.size() == 2 and value.is_empty() {
+            true => key,
+            false => "",
+          }
+          if pair.size() == 2 and not key.is_empty() {
+            values.set(key, value)
+          }
         }
       }
     }
   }
-  items.*
+  FrontMatter{
+    values: values.*,
+    items: items.*,
+    body: body,
+  }
 }
 
 // `published: false` (or a list holding `false`) hides a post; anything but
@@ -261,7 +319,7 @@ fn extract_excerpt(body: Str) Str {
 // ============================================================
 
 fn parse_post(filename: Str, source: Str) Post!Str {
-  let doc = markdown::parse(source)
+  let doc = front_matter(source)
   let slug = try extract_slug(filename)
   let file_date = try extract_date(filename)
   let date_iso = parse_date_value(doc.get("date", ""))
@@ -274,8 +332,8 @@ fn parse_post(filename: Str, source: Str) Post!Str {
         true => file_date,
         false => date_iso,
       },
-      categories: front_matter_list(source, "categories"),
-      published: is_published(doc.get("published", ""), front_matter_list(source, "published")),
+      categories: doc.list("categories"),
+      published: is_published(doc.get("published", ""), doc.list("published")),
       body: body,
       excerpt: extract_excerpt(body),
     },

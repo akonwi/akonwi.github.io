@@ -25,50 +25,41 @@ fn register(app: &mut dram::App) {
     dope::page(response, home(content::posts()))
   })
 
-  // Pages and posts live at directory URLs (/about/); the slashless form
-  // answers too, since dram matches trailing slashes exactly.
-  for path in ["/about", "/about/"] {
-    app.get(path, fn(request: dram::Request, response: &mut dram::Response) {
-      dope::page(response, markdown_page("About", "/about/", Section::About, content::about()))
-    })
-  }
-  for path in ["/projects", "/projects/"] {
-    app.get(path, fn(request: dram::Request, response: &mut dram::Response) {
-      dope::page(
-        response,
-        markdown_page("Projects", "/projects/", Section::Projects, content::projects()),
-      )
-    })
-  }
-  for path in ["/blog/:slug", "/blog/:slug/"] {
-    app.get(path, fn(request: dram::Request, response: &mut dram::Response) {
-      match content::find(request.param("slug").or("")) {
-        post => dope::page(response, post_page(post)),
-        _ => {
-          not_found(request, response)
-          response.status = 404
-        },
-      }
-    })
-  }
-  for path in ["/tags", "/tags/"] {
-    app.get(path, fn(request: dram::Request, response: &mut dram::Response) {
-      dope::page(response, tags_page(content::tags()))
-    })
-  }
-  for path in ["/tags/:tag", "/tags/:tag/"] {
-    app.get(path, fn(request: dram::Request, response: &mut dram::Response) {
-      let tag = request.param("tag").or("")
-      let posts = content::tagged(tag)
-      match posts.size() == 0 {
-        true => {
-          not_found(request, response)
-          response.status = 404
-        },
-        false => dope::page(response, tag_page(tag, posts)),
-      }
-    })
-  }
+  // Pages live at directory URLs, the form a static host serves
+  // (about/index.html at /about/). Dram redirects the slashless form, /about,
+  // to them with a 308, as the host does.
+  app.get("/about/", fn(request: dram::Request, response: &mut dram::Response) {
+    dope::page(response, markdown_page("About", "/about/", Section::About, content::about()))
+  })
+  app.get("/projects/", fn(request: dram::Request, response: &mut dram::Response) {
+    dope::page(
+      response,
+      markdown_page("Projects", "/projects/", Section::Projects, content::projects()),
+    )
+  })
+  app.get("/blog/:slug/", fn(request: dram::Request, response: &mut dram::Response) {
+    match content::find(request.param("slug").or("")) {
+      post => dope::page(response, post_page(post)),
+      _ => {
+        not_found(request, response)
+        response.status = 404
+      },
+    }
+  })
+  app.get("/tags/", fn(request: dram::Request, response: &mut dram::Response) {
+    dope::page(response, tags_page(content::tags()))
+  })
+  app.get("/tags/:tag/", fn(request: dram::Request, response: &mut dram::Response) {
+    let tag = request.param("tag").or("")
+    let posts = content::tagged(tag)
+    match posts.size() == 0 {
+      true => {
+        not_found(request, response)
+        response.status = 404
+      },
+      false => dope::page(response, tag_page(tag, posts)),
+    }
+  })
 
   app.get("/feed.xml", fn(request: dram::Request, response: &mut dram::Response) {
     response.data(
@@ -327,15 +318,17 @@ fn xml_escape(s: Str) Str {
   out
 }
 
-// RSS 2.0 for published posts, newest first. Links and guids keep the old
-// slashless form (https://akonwi.io/blog/<slug>) so readers don't see every
-// item as new.
+// RSS 2.0 for published posts, newest first. Links are the canonical
+// URLs. Guids keep the old feed's slashless form
+// (https://akonwi.io/blog/<slug>): readers identify items by guid, and a
+// changed guid shows the post as new.
 fn feed(posts: [content::Post]) Str {
   let items = &mut List::new<Str>()
   for post in posts {
-    let link = "{SITE_URL}/blog/{post.slug}"
+    let link = "{SITE_URL}{post.url()}"
+    let guid = "{SITE_URL}/blog/{post.slug}"
     items.push(
-      "  <item>\n    <title>{xml_escape(post.title)}</title>\n    <link>{link}</link>\n    <guid>{link}</guid>\n    <pubDate>{content::rss_date(post.date)}</pubDate>\n    <description>{xml_escape(post.excerpt)}</description>\n  </item>\n",
+      "  <item>\n    <title>{xml_escape(post.title)}</title>\n    <link>{link}</link>\n    <guid>{guid}</guid>\n    <pubDate>{content::rss_date(post.date)}</pubDate>\n    <description>{xml_escape(post.excerpt)}</description>\n  </item>\n",
     )
   }
   let last_build = match posts.at(0) {

@@ -1,5 +1,7 @@
 // Checks a `dope export` of the blog: files on disk, links, the feed, and a
-// browser pass over the served pages.
+// browser pass over the served pages. With BLOG_APP_URL, also checks the
+// running app (`dope dev` or the built binary) for its trailing-slash
+// redirects; without it those checks are skipped.
 //
 //   dope export                                   # writes dist/
 //   python3 -m http.server 8255 -d dist &         # any static server
@@ -15,6 +17,7 @@ import { fileURLToPath } from "node:url";
 
 const DIST = process.env.BLOG_DIST ?? join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const URL_BASE = process.env.BLOG_URL ?? "http://127.0.0.1:8255";
+const APP_URL = process.env.BLOG_APP_URL;
 const { chromium } = createRequire(join(process.cwd(), "noop.js"))("playwright");
 
 let failures = 0;
@@ -30,6 +33,11 @@ const SLUGS = [
   "typescript-", "why-im-leaving-rails", "you-dont-need-lodash",
 ];
 const DRAFTS = ["paris"];
+// Every tag of the published posts.
+const TAGS = [
+  "backbone.js", "coffeescript", "css", "dependencies", "grunt", "javascript", "life", "lodash",
+  "node.js", "open-source", "paris", "rails", "react", "react.js", "redux.js", "ruby", "web",
+];
 // Every URL the old generator produced.
 const BASELINE = [
   "/", "/about/", "/projects/", "/feed.xml", "/CNAME",
@@ -58,6 +66,19 @@ check(`every baseline URL is exported (${BASELINE.length})`, missing.length === 
 check("CNAME is akonwi.io", read("/CNAME").trim() === "akonwi.io");
 check("404.html exists", existsSync(join(DIST, "404.html")));
 
+// Exactly the baseline, 404.html, and the tag pages: no slashless
+// duplicates (about.html), no dotted paths written as files (tags/node.js).
+const expected = new Set([
+  ...BASELINE.map(fileFor), join(DIST, "404.html"), join(DIST, "tags", "index.html"),
+  ...TAGS.map((t) => join(DIST, "tags", t, "index.html")),
+]);
+const extra = files.filter((f) => !expected.has(f)).map((f) => f.slice(DIST.length));
+const absent = [...expected].filter((f) => !files.includes(f)).map((f) => f.slice(DIST.length));
+check(`the export is exactly the expected ${expected.size} files`, extra.length === 0 && absent.length === 0,
+  `extra: ${extra.join(", ")}; missing: ${absent.join(", ")}`);
+const notFound = readFileSync(join(DIST, "404.html"), "utf8");
+check("404.html doesn't name a path", !/__dope_export_missing__|missing/.test(notFound));
+
 const draftLeaks = files.filter((f) => DRAFTS.some((d) => f.includes(`/blog/${d}`)))
   .concat(htmlFiles.filter((f) => /\/blog\/paris|draft-badge/.test(readFileSync(f, "utf8"))));
 check("no draft is exported or linked", draftLeaks.length === 0, draftLeaks.join(", "));
@@ -85,6 +106,30 @@ for (const slug of SLUGS) {
 }
 check("posts link their tags", tagLinks.size >= 15, [...tagLinks].join(","));
 check("/tags/ lists every tag", [...tagLinks].every((t) => read("/tags/").includes(`href="/tags/${t}/"`)));
+check("posts link exactly the known tags", JSON.stringify([...tagLinks].sort()) === JSON.stringify(TAGS), [...tagLinks].sort().join(","));
+
+// ---- canonical links ----
+
+// Pages link to directory URLs (/about/), never the slashless form that the
+// host and the app redirect.
+const slashless = [];
+for (const f of htmlFiles) {
+  for (const [, link] of readFileSync(f, "utf8").matchAll(/\shref="(\/[^"#?]*)"/g)) {
+    if (link !== "/" && !link.endsWith("/") && !/\.[a-z]+$/.test(link.split("/").pop())) slashless.push(`${f.slice(DIST.length)} -> ${link}`);
+    if (/^\/tags\/[^/]+$/.test(link)) slashless.push(`${f.slice(DIST.length)} -> ${link}`);
+  }
+}
+check("internal links use the trailing slash", slashless.length === 0, slashless.slice(0, 10).join("; "));
+
+// ---- markdown ----
+
+const gitPlus = read("/blog/git-plus/");
+check("gist embeds are script tags, not escaped text",
+  (gitPlus.match(/<script src="https:\/\/gist\.github\.com\/akonwi\/[0-9a-f]+\.js"><\/script>/g) ?? []).length === 5 &&
+  !gitPlus.includes("&lt;script"));
+check("javaSCRIPT is bold", read("/blog/typescript-/").includes("java<strong>SCRIPT</strong>."));
+check("the Jest warning is outside the quote",
+  /another-file\.jsx<\/p>\s*<\/blockquote>\s*<p>Warning: Error running grunt-browserify/.test(read("/blog/introducing-jest-into-a-react-project/")));
 const jsPosts = (read("/tags/javascript/").match(/class="post-row"/g) ?? []).length;
 check("/tags/javascript/ lists its 9 posts", jsPosts === 9, String(jsPosts));
 check("dotted tags are directories", existsSync(join(DIST, "tags", "node.js", "index.html")));
@@ -114,8 +159,11 @@ check("feed.xml parses as XML", feed.error === null, feed.error ?? "");
 check("feed is RSS 2.0", feed.root === "rss" && feed.version === "2.0" && feed.title === "akonwi");
 const guids = feed.items.map((i) => i.guid.replace("https://akonwi.io/blog/", "")).sort();
 check("feed items are the published posts", JSON.stringify(guids) === JSON.stringify([...SLUGS].sort()), guids.join(","));
+// Links are canonical; guids keep the old feed's slashless URLs, so
+// readers don't show old posts as new.
 check("feed items are complete", feed.items.every((i) =>
-  i.title && i.link === i.guid && /^\d{2} [A-Z][a-z]{2} \d{4} 00:00:00 GMT$/.test(i.pubDate) && i.description));
+  i.title && i.link === `${i.guid}/` && /^https:\/\/akonwi\.io\/blog\/[^/]+$/.test(i.guid) &&
+  /^\d{2} [A-Z][a-z]{2} \d{4} 00:00:00 GMT$/.test(i.pubDate) && i.description));
 
 // Home: styled, newest first, current nav.
 await page.goto(URL_BASE + "/");
@@ -149,6 +197,24 @@ check("projects page", (await page.locator(".post-content li").count()) === 4);
 await page.goto(URL_BASE + "/404.html");
 check("404 page renders in the layout", (await page.locator("h1").textContent()) === "Not found" &&
   (await page.locator(".site-header").count()) === 1);
+
+// ---- the app: trailing-slash redirects ----
+
+if (APP_URL) {
+  for (const path of ["/about", "/projects", "/blog/oloo", "/tags", "/tags/node.js"]) {
+    const res = await fetch(`${APP_URL}${path}?ref=x`, { redirect: "manual" });
+    check(`app redirects ${path} to ${path}/ (308, query kept)`,
+      res.status === 308 && res.headers.get("location") === `${path}/?ref=x`,
+      `${res.status} ${res.headers.get("location")}`);
+  }
+  const page = await fetch(`${APP_URL}/about/`, { redirect: "manual" });
+  check("app serves /about/", page.status === 200);
+  const missing = await fetch(`${APP_URL}/blog/nope/`, { redirect: "manual" });
+  check("app answers a missing post with the 404 page", missing.status === 404 &&
+    (await missing.text()).includes("<h1>Not found</h1>"));
+} else {
+  console.log("SKIP app redirects (set BLOG_APP_URL to the running app)");
+}
 
 check("no page errors" + (errors.length ? ": " + errors.join("; ") : ""), errors.length === 0);
 await browser.close();

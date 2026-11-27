@@ -3,22 +3,22 @@
   "root": "root",
   "packages": [
     {
-      "id": "git:1e87c43dc8d1202a:9354b7f3a4c60ccba608217843e2a2f66c05e9c2",
+      "id": "git:1e87c43dc8d1202a:5a9bd0e98327b5efcb00f3992763140be01f7433",
       "name": "dram",
       "git": "https://github.com/akonwi/dram.git",
-      "commit": "9354b7f3a4c60ccba608217843e2a2f66c05e9c2",
-      "requested": "9354b7f",
-      "integrity": "sha256:ddf8917daaffed31294c82cc72ba91667a66335d602b493cb8be31e8552a943c"
+      "commit": "5a9bd0e98327b5efcb00f3992763140be01f7433",
+      "requested": "5a9bd0e",
+      "integrity": "sha256:9d34b1c16ba66bc7af38af3d91555973c252968fdf86a662197376ce14571294"
     },
     {
-      "id": "git:dbd22b93548952f7:c3a96a1b760691d4954646b5fbe6529815eaecda",
+      "id": "git:dbd22b93548952f7:035c204f780267cbd35ec69b7dc2db2bf14b4a6a",
       "name": "dope",
       "git": "https://github.com/akonwi/dope.git",
-      "commit": "c3a96a1b760691d4954646b5fbe6529815eaecda",
-      "requested": "v0.2.0",
-      "integrity": "sha256:e3c9114b39edd8be46e7946eb63950e8124fdc58192e1ad76338cd40b0ef800d",
+      "commit": "035c204f780267cbd35ec69b7dc2db2bf14b4a6a",
+      "requested": "035c204",
+      "integrity": "sha256:6169260159a7e2306455123a9d18a01415d57861df898fd3247ccde13a0c023c",
       "dependencies": {
-        "dram": "git:1e87c43dc8d1202a:9354b7f3a4c60ccba608217843e2a2f66c05e9c2"
+        "dram": "git:1e87c43dc8d1202a:5a9bd0e98327b5efcb00f3992763140be01f7433"
       }
     },
     {
@@ -26,8 +26,8 @@
       "name": "akonwi_blog",
       "path": ".",
       "dependencies": {
-        "dope": "git:dbd22b93548952f7:c3a96a1b760691d4954646b5fbe6529815eaecda",
-        "dram": "git:1e87c43dc8d1202a:9354b7f3a4c60ccba608217843e2a2f66c05e9c2"
+        "dope": "git:dbd22b93548952f7:035c204f780267cbd35ec69b7dc2db2bf14b4a6a",
+        "dram": "git:1e87c43dc8d1202a:5a9bd0e98327b5efcb00f3992763140be01f7433"
       }
     }
   ]
