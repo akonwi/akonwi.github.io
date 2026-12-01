@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout blog repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Read the dope version from ard.toml
         id: dope
@@ -50,12 +50,17 @@ jobs:
       # The CLI's go.mod sets the Go version; if the blog's go.mod ever needs a
       # newer one, Go's toolchain switching (GOTOOLCHAIN=auto) fetches it.
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: ${{ runner.temp }}/dope/cmd/dope/go.mod
           cache-dependency-path: |
             go.sum
             ${{ runner.temp }}/dope/cmd/dope/go.sum
+
+      # setup-go (v6+) exports GOTOOLCHAIN=local, which turns that switching
+      # off; put back Go's default.
+      - name: Allow Go toolchain switching
+        run: echo "GOTOOLCHAIN=auto" >> "$GITHUB_ENV"
 
       - name: Install Ard
         run: |
@@ -81,7 +86,7 @@ jobs:
           dope version | grep -q "^dope ${DOPE_VERSION#v} "
 
       - name: Cache Ard dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.ard/cache
           key: ard-${{ runner.os }}-${{ hashFiles('ard.lock') }}
@@ -105,7 +110,7 @@ jobs:
           test -f dist/feed.xml
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ./dist
 
@@ -118,4 +123,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
