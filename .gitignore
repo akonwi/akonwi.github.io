@@ -1,9 +1,8 @@
-_site
-.astro
-.sass-cache
-ard-out
-ard-out/
-dist
+# Written by `dope gen` (and every build)
+/gen/
+/.dope-entry.ard
+# Build output
+/ard-out/
+/akonwi_blog
+/dist/
 node_modules
-site-gen
-ard-compiler

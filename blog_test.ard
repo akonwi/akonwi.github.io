@@ -1,0 +1,349 @@
+use ard/testing
+
+use akonwi_blog/content
+use akonwi_blog/markup
+use akonwi_blog/pages
+use dram
+use go:os
+use go:strings
+
+private fn same(got: Str, want: Str) Void!Str {
+  testing::assert(got == want, "got {got}, want {want}")
+}
+
+// Filenames
+
+test fn remove_ext_strips_markdown_extensions() Void!Str {
+  try same(
+    content::remove_ext("2017-01-10-introducing-jest-into-a-react-project.markdown"),
+    "2017-01-10-introducing-jest-into-a-react-project",
+  )
+  try same(content::remove_ext("2015-4-09-oloo.md"), "2015-4-09-oloo")
+  testing::pass()
+}
+
+test fn slug_is_everything_after_the_date() Void!Str {
+  try same(
+    try content::extract_slug("2017-04-20-skinny-reducers-fat-map-state-to-props.markdown"),
+    "skinny-reducers-fat-map-state-to-props",
+  )
+  try same(try content::extract_slug("2015-4-09-oloo.md"), "oloo")
+  testing::pass()
+}
+
+test fn slug_keeps_a_trailing_dash() Void!Str {
+  try same(try content::extract_slug("2014-7-27-typescript-.md"), "typescript-")
+  testing::pass()
+}
+
+test fn slug_needs_a_date_prefix() Void!Str {
+  match content::extract_slug("no-date-slug.md") {
+    ok => testing::fail("expected an error for a filename without a date"),
+    err(message) => testing::assert(message.contains("fewer"), "unexpected error: {message}"),
+  }
+}
+
+test fn filename_date_is_zero_padded() Void!Str {
+  try same(try content::extract_date("2017-04-20-skinny-reducers.markdown"), "2017-04-20")
+  try same(try content::extract_date("2015-4-9-oloo.md"), "2015-04-09")
+  testing::pass()
+}
+
+// Dates
+
+test fn display_dates() Void!Str {
+  try same(content::format_date("2017-04-20T18:36:00Z"), "Apr 20, 2017")
+  try same(content::format_date("2015-04-09"), "Apr 9, 2015")
+  try same(content::format_date("2014-02-18"), "Feb 18, 2014")
+  testing::pass()
+}
+
+test fn rss_dates() Void!Str {
+  try same(content::rss_date("2017-04-20T18:36:00Z"), "20 Apr 2017 00:00:00 GMT")
+  testing::pass()
+}
+
+test fn month_names() Void!Str {
+  try same(content::month_name("01"), "Jan")
+  try same(content::month_name("12"), "Dec")
+  try same(content::month_name("99"), "99")
+  testing::pass()
+}
+
+test fn front_matter_dates_become_rfc3339() Void!Str {
+  try same(content::parse_date_value("2013-08-14 21:33"), "2013-08-14T21:33:00Z")
+  try same(content::parse_date_value("2024-01-15"), "2024-01-15T00:00:00Z")
+  try same(content::parse_date_value("someday"), "")
+  testing::pass()
+}
+
+// Front matter
+
+test fn parse_post_reads_front_matter() Void!Str {
+  let source = "---\nlayout: post\ntitle: \"Test Post\"\ndate: 2024-01-15 10:30\npublished: false\ncategories:\n- javascript\n- node.js\n---\nFirst **paragraph**.\n\nSecond."
+  let post = try content::parse_post("2024-1-15-test-post.md", source)
+  try same(post.slug, "test-post")
+  try same(post.title, "Test Post")
+  try same(post.date, "2024-01-15T10:30:00Z")
+  try same(strings::Join(post.categories, ","), "javascript,node.js")
+  try testing::assert(not post.published, "published: false should be unpublished")
+  try same(post.excerpt, "First paragraph.")
+  try same(post.url(), "/blog/test-post/")
+  testing::pass()
+}
+
+test fn parse_post_defaults() Void!Str {
+  let post = try content::parse_post("2015-4-9-oloo.md", "---\ntitle: OLOO\n---\nBody")
+  try same(post.date, "2015-04-09")
+  try testing::assert(post.published, "posts are published by default")
+  try testing::assert(post.categories.size() == 0, "no categories")
+  testing::pass()
+}
+
+test fn published_flag() Void!Str {
+  try testing::assert(content::is_published("", []), "absent: published")
+  try testing::assert(content::is_published("true", []), "true: published")
+  try testing::assert(not content::is_published("false", []), "false: unpublished")
+  try testing::assert(not content::is_published("no", []), "anything else: unpublished")
+  try testing::assert(not content::is_published("", ["false"]), "list-valued false: unpublished")
+  testing::pass()
+}
+
+test fn front_matter_lists_stop_at_the_next_key() Void!Str {
+  let source = "---\ncategories:\n- a\n- 'b c'\ntitle: x\n- stray\n---\n- body item"
+  let doc = content::front_matter(source)
+  try same(strings::Join(doc.list("categories"), "|"), "a|b c")
+  try testing::assert(doc.list("title").size() == 0, "a key with a value has no list")
+  try testing::assert(doc.list("tags").size() == 0, "missing key")
+  try same(doc.body, "- body item")
+  testing::pass()
+}
+
+test fn front_matter_values_and_body() Void!Str {
+  let doc = content::front_matter("---\r\ntitle: \"A: b\"\r\nlayout: post\r\n---\r\n# Body\r\n")
+  try same(doc.get("title", ""), "A: b")
+  try same(doc.get("layout", ""), "post")
+  try same(doc.get("date", "none"), "none")
+  try same(doc.body, "# Body\n")
+  let plain = content::front_matter("# No front matter\n---\n")
+  try same(plain.get("title", "none"), "none")
+  try same(plain.body, "# No front matter\n---\n")
+  testing::pass()
+}
+
+// Excerpts
+
+test fn excerpt_skips_headings_and_strips_markdown() Void!Str {
+  try same(
+    content::extract_excerpt("# Heading\n\nA [link](https://x.y) and `code` *here*."),
+    "A link and code here.",
+  )
+  testing::pass()
+}
+
+test fn excerpt_truncates_by_bytes() Void!Str {
+  let prefix = strings::Repeat("é", 108)
+  let text = "{prefix}a{strings::Repeat("b", 10)}"
+  try same(content::truncate_excerpt(text), "{prefix}a...")
+  testing::pass()
+}
+
+// Posts on disk
+
+test fn drafts_are_hidden_by_default() Void!Str {
+  try testing::assert(content::find("paris").is_none(), "paris is a draft")
+  try testing::assert(content::find("typescript-").is_some(), "typescript- is published")
+  for post in content::published_posts() {
+    try testing::assert(post.published, "{post.slug} is a draft")
+  }
+  testing::pass()
+}
+
+test fn drafts_never_show_while_exporting() Void!Str {
+  os::Setenv("BLOG_DRAFTS", "1")
+  os::Setenv("DOPE_EXPORT", "1")
+  let exporting = content::drafts_enabled()
+  os::Unsetenv("DOPE_EXPORT")
+  let developing = content::drafts_enabled()
+  let draft = content::find("paris")
+  os::Setenv("BLOG_DRAFTS", "0")
+  let disabled = content::drafts_enabled()
+  os::Unsetenv("BLOG_DRAFTS")
+  try testing::assert(not exporting, "drafts must not be exported")
+  try testing::assert(developing, "BLOG_DRAFTS=1 shows drafts")
+  try testing::assert(not disabled, "BLOG_DRAFTS=0 hides drafts")
+  try testing::assert(draft.is_some(), "the paris draft is found with BLOG_DRAFTS=1")
+  testing::pass()
+}
+
+test fn posts_are_newest_first() Void!Str {
+  let posts = content::posts()
+  try same(posts.at(0).expect("a post").slug, "skinny-reducers-fat-map-state-to-props")
+  try same(posts.at(posts.size() - 1).expect("a post").slug, "rails-dot-dot-dot")
+  testing::pass()
+}
+
+// Markdown
+
+test fn raw_html_blocks_are_kept() Void!Str {
+  let html = try markup::to_html(
+    "Before.\n\n<div class=\"gist-embed\">\n  <script src=\"https://gist.github.com/x.js\"></script>\n</div>\n\nAfter.",
+  )
+  try testing::assert(
+    html.contains(
+      "<div class=\"gist-embed\">\n  <script src=\"https://gist.github.com/x.js\"></script>\n</div>",
+    ),
+    html,
+  )
+  try testing::assert(html.contains("<p>After.</p>"), html)
+  try testing::assert(not html.contains("raw HTML omitted"), html)
+  testing::pass()
+}
+
+test fn inline_html_is_kept() Void!Str {
+  let html = try markup::to_html("A <kbd>Ctrl</kbd> key and <em class=\"x\">this</em>.")
+  try testing::assert(html.contains("<p>A <kbd>Ctrl</kbd> key and <em class=\"x\">this</em>.</p>"), html)
+  testing::pass()
+}
+
+test fn html_in_code_stays_code() Void!Str {
+  let fenced = try markup::to_html("```js\n<div>x</div>\n```")
+  try testing::assert(
+    fenced.contains("<pre><code class=\"language-js\">&lt;div&gt;x&lt;/div&gt;"),
+    fenced,
+  )
+  let inline = try markup::to_html("Use `<script>` tags.")
+  try testing::assert(inline.contains("<code>&lt;script&gt;</code>"), inline)
+  testing::pass()
+}
+
+test fn markdown_basics() Void!Str {
+  let html = try markup::to_html("# Heading\n\nA **bold** [link](https://example.com) and `code`.\n\n- one\n- two")
+  try testing::assert(html.contains("<h1>Heading</h1>"), html)
+  try testing::assert(html.contains("<strong>bold</strong>"), html)
+  try testing::assert(html.contains("<a href=\"https://example.com\">link</a>"), html)
+  try testing::assert(html.contains("<code>code</code>"), html)
+  try testing::assert(html.contains("<li>one</li>"), html)
+  testing::pass()
+}
+
+test fn gfm_is_enabled() Void!Str {
+  let html = try markup::to_html("| a | b |\n|---|---|\n| 1 | 2 |\n\n~~old~~ and https://akonwi.io\n\n- [x] done")
+  try testing::assert(html.contains("<table>"), html)
+  try testing::assert(html.contains("<td>1</td>"), html)
+  try testing::assert(html.contains("<del>old</del>"), html)
+  try testing::assert(html.contains("<a href=\"https://akonwi.io\">https://akonwi.io</a>"), html)
+  try testing::assert(html.contains("type=\"checkbox\""), html)
+  testing::pass()
+}
+
+test fn posts_render_as_before() Void!Str {
+  // java__SCRIPT__ isn't emphasis in CommonMark; the post uses **.
+  let typescript = content::find("typescript-").expect("post")
+  let ts_html = try markup::to_html(typescript.body)
+  try testing::assert(ts_html.contains("java<strong>SCRIPT</strong>."), "javaSCRIPT is bold")
+  // The quoted error is one line; the warning after it is its own paragraph.
+  let jest = content::find("introducing-jest-into-a-react-project").expect("post")
+  let jest_html = try markup::to_html(jest.body)
+  try testing::assert(
+    jest_html.contains(
+      "another-file.jsx</p>\n</blockquote>\n<p>Warning: Error running grunt-browserify.",
+    ),
+    jest_html,
+  )
+  testing::pass()
+}
+
+test fn gist_embeds_render_as_script_tags() Void!Str {
+  let post = content::find("git-plus").expect("post")
+  let html = pages::post_page(post).to_str()
+  try testing::assert(
+    strings::Count(html, "<script src=\"https://gist.github.com/akonwi/") == 5,
+    "5 gist scripts",
+  )
+  try testing::assert(not html.contains("&lt;script"), "escaped script tag")
+  testing::pass()
+}
+
+// Pages and feed
+
+test fn xml_escape() Void!Str {
+  try same(
+    pages::xml_escape("Hello <world> & \"friends\""),
+    "Hello &lt;world&gt; &amp; &quot;friends&quot;",
+  )
+  testing::pass()
+}
+
+test fn feed_links_are_canonical_and_guids_unchanged() Void!Str {
+  let feed = pages::feed(content::published_posts())
+  for post in content::published_posts() {
+    try testing::assert(
+      feed.contains(
+        "<link>https://akonwi.io/blog/{post.slug}/</link>\n    <guid>https://akonwi.io/blog/{post.slug}</guid>",
+      ),
+      "{post.slug}: canonical link, slashless guid as in the old feed",
+    )
+  }
+  try testing::assert(not feed.contains("/blog/paris"), "draft in the feed")
+  try testing::assert(
+    feed.contains("<lastBuildDate>20 Apr 2017 00:00:00 GMT</lastBuildDate>"),
+    "newest date",
+  )
+  testing::pass()
+}
+
+test fn nav_marks_the_current_section() Void!Str {
+  let page = pages::layout("t", "/about/", pages::Section::About, []).to_str()
+  try testing::assert(page.contains("<a href=\"/about/\" aria-current=\"page\">about</a>"), page)
+  try testing::assert(page.contains("<a href=\"/\">blog</a>"), page)
+  try testing::assert(not page.contains("google-analytics"), "analytics removed")
+  testing::pass()
+}
+
+test fn post_page_links_its_tags() Void!Str {
+  let post = content::find("put-some-backbone-into-it").expect("post")
+  let page = pages::post_page(post).to_str()
+  try testing::assert(page.contains("<a href=\"/tags/backbone.js/\">backbone.js</a>"), page)
+  try testing::assert(page.contains("<p class=\"meta\">Oct 14, 2013</p>"), page)
+  testing::pass()
+}
+
+// Routes
+
+private fn app() dram::App {
+  let app = &mut dram::App::new()
+  pages::register(app)
+  app.*
+}
+
+private fn get(path: Str) dram::Response {
+  app().handle(dram::Request::new("GET", path))
+}
+
+test fn pages_are_served_at_their_canonical_urls() Void!Str {
+  for path in ["/", "/about/", "/projects/", "/blog/oloo/", "/tags/", "/tags/node.js/", "/feed.xml"] {
+    let response = get(path)
+    try testing::assert(response.status == 200, "{path}: {response.status}")
+  }
+  testing::pass()
+}
+
+test fn slashless_urls_redirect_keeping_the_query() Void!Str {
+  for path in ["/about", "/projects", "/blog/oloo", "/tags", "/tags/node.js"] {
+    let response = get("{path}?from=feed")
+    try testing::assert(response.status == 308, "{path}: {response.status}")
+    try same(response.headers.get("Location").or(""), "{path}/?from=feed")
+  }
+  testing::pass()
+}
+
+test fn missing_posts_and_tags_are_not_found() Void!Str {
+  for path in ["/blog/nope/", "/blog/paris/", "/tags/nope/"] {
+    let response = get(path)
+    try testing::assert(response.status == 404, "{path}: {response.status}")
+    try testing::assert(Str::from(response.body).contains("<h1>Not found</h1>"), "{path}: not-found page")
+    try testing::assert(not Str::from(response.body).contains(path), "{path}: the page names the path")
+  }
+  testing::pass()
+}

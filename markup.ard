@@ -1,0 +1,22 @@
+// Markdown to HTML with goldmark (pinned in go.mod): GitHub Flavored
+// Markdown, with raw HTML kept. The posts are the author's own and embed
+// gists with <div><script>, so their HTML is trusted.
+
+use go:akonwi_blog/ffi
+use go:bytes
+use dope/html as h
+
+fn to_html(source: Str) Str!Str {
+  let out = &mut bytes::Buffer{}
+  match ffi::Trusted().Convert(source.bytes(), out) {
+    ok => Result::ok(out.String()),
+    err(error) => Result::err(error.error()),
+  }
+}
+
+fn render(source: Str) h::Html {
+  match to_html(source) {
+    ok(markup) => h::raw(markup),
+    err(message) => h::p(class: "markdown-error", text: message),
+  }
+}

@@ -26,7 +26,7 @@ Here are some pros and cons I've noticed with Typescript:
 - `.d.ts` files, which I'll discuss later
 
 So why is 'typing' both a pro and a con? Well, obviously it's good because it can make the code more legible
-and sometimes help us be more organized. The negative to that is that this is java__SCRIPT__.
+and sometimes help us be more organized. The negative to that is that this is java**SCRIPT**.
 It was designed to be lightweight and duck typed because it is kind of a scripting language especially now that
 we have node.js. The typing in javascript is inherent to me in my opinion. But again, that's my opinion.
 

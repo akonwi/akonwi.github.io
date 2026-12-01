@@ -1,12 +1,14 @@
 {
   "name": "akonwi.github.io",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "packageManager": "bun@1.2.16",
   "private": true,
   "scripts": {
-    "build": "ard run site.ard",
-    "update-mica": "curl -sf https://raw.githubusercontent.com/akonwi/mica/v0.16.0/mica.css -o css/mica.css",
-    "test": "ard test site.ard",
-    "clean": "rm -rf dist site-gen ard-out"
+    "dev": "BLOG_DRAFTS=1 dope dev",
+    "export": "dope export",
+    "test": "ard test blog_test.ard",
+    "check": "bun e2e/check.mjs",
+    "update-mica": "curl -sf https://raw.githubusercontent.com/akonwi/mica/v0.16.0/mica.css -o public/css/mica.css",
+    "clean": "rm -rf dist ard-out gen .dope-entry.ard akonwi_blog"
   }
 }

@@ -1,7 +1,11 @@
 name: Deploy site to GitHub Pages
 
+# The dope version isn't set here: it's the tag of the dope dependency in
+# ard.toml, and the CLI is built from that same tag (dope refuses a library of
+# another version). Bumping dope is a one-line change to ard.toml (plus
+# ard.lock, via `ard add github.com/akonwi/dope@vX.Y.Z`).
 env:
-  ARD_VERSION: v0.45.0
+  ARD_VERSION: v0.49.1
 
 on:
   push:
@@ -26,10 +30,32 @@ jobs:
       - name: Checkout blog repository
         uses: actions/checkout@v4
 
+      - name: Read the dope version from ard.toml
+        id: dope
+        run: |
+          version=$(sed -nE 's/^dope = \{.*tag = "([^"]+)".*/\1/p' ard.toml)
+          if [ -z "$version" ]; then
+            echo "::error file=ard.toml::dope must be pinned by tag (dope = { git = ..., tag = \"vX.Y.Z\" })"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout dope ${{ steps.dope.outputs.version }}
+        env:
+          DOPE_VERSION: ${{ steps.dope.outputs.version }}
+        run: >-
+          git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$DOPE_VERSION"
+          https://github.com/akonwi/dope.git "$RUNNER_TEMP/dope"
+
+      # The CLI's go.mod sets the Go version; if the blog's go.mod ever needs a
+      # newer one, Go's toolchain switching (GOTOOLCHAIN=auto) fetches it.
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.27"
+          go-version-file: ${{ runner.temp }}/dope/cmd/dope/go.mod
+          cache-dependency-path: |
+            go.sum
+            ${{ runner.temp }}/dope/cmd/dope/go.sum
 
       - name: Install Ard
         run: |
@@ -41,8 +67,42 @@ jobs:
       - name: Verify Ard compiler
         run: test "$(ard version)" = "$ARD_VERSION"
 
-      - name: Build site
-        run: ard run site.ard
+      - name: Build the dope CLI
+        working-directory: ${{ runner.temp }}/dope/cmd/dope
+        run: |
+          go build -o "$RUNNER_TEMP/bin/dope" .
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Verify the dope CLI matches ard.toml
+        env:
+          DOPE_VERSION: ${{ steps.dope.outputs.version }}
+        run: |
+          dope version
+          dope version | grep -q "^dope ${DOPE_VERSION#v} "
+
+      - name: Cache Ard dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.ard/cache
+          key: ard-${{ runner.os }}-${{ hashFiles('ard.lock') }}
+
+      - name: Fetch Ard dependencies
+        run: |
+          ard deps fetch
+          ard deps verify
+
+      - name: Test
+        run: ard test blog_test.ard
+
+      - name: Export site
+        run: dope export . --out dist
+
+      - name: Check the export
+        run: |
+          cmp public/CNAME dist/CNAME
+          test -f dist/404.html
+          test -f dist/index.html
+          test -f dist/feed.xml
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
