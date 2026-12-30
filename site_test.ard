@@ -1,0 +1,94 @@
+use ard/testing
+
+use akonwi_blog/pages
+use dram
+use go:os
+use go:strings
+
+// Pages
+
+test fn home_lists_every_product_in_order() Void!Str {
+  let page = pages::home(pages::products()).to_str()
+  mut last = 0
+  for product in pages::products() {
+    let at = strings::Index(page, "<h2 class=\"entry-title\">{product.name}</h2>")
+    try testing::assert(at > last, "{product.name} should follow the previous product")
+    last = at
+  }
+  testing::pass()
+}
+
+test fn icons_follow_the_appearance() Void!Str {
+  let page = pages::home(pages::products()).to_str()
+  try testing::assert(
+    page.contains("<source srcset=\"/icons/surf-dark.png\" media=\"(prefers-color-scheme: dark)\">"),
+    page,
+  )
+  try testing::assert(
+    page.contains(
+      "<img class=\"entry-mark\" src=\"/icons/surf-light.png\" alt=\"\" width=\"44\" height=\"44\">",
+    ),
+    page,
+  )
+  testing::pass()
+}
+
+test fn every_product_has_both_icons() Void!Str {
+  for product in pages::products() {
+    try os::Stat(
+      "public/icons/{product.slug}-light.png",
+    ).map_err(fn(error: Error) Str {
+      error.error()
+    })
+    try os::Stat(
+      "public/icons/{product.slug}-dark.png",
+    ).map_err(fn(error: Error) Str {
+      error.error()
+    })
+  }
+  testing::pass()
+}
+
+test fn links_out_only_where_a_product_has_them() Void!Str {
+  let page = pages::home(pages::products()).to_str()
+  try testing::assert(
+    page.contains("<a href=\"https://use.surf\">use.surf <span aria-hidden=\"true\">↗</span></a>"),
+    page,
+  )
+  try testing::assert(page.contains("href=\"https://apps.apple.com/app/id6833348685\""), page)
+  try testing::assert(page.contains("href=\"https://akonwi.io/kit/\""), page)
+  let entry_links = strings::Count(page, "class=\"entry-links\"")
+  try testing::assert(entry_links == 2, "only Kit and Surf have links, got {entry_links}")
+  testing::pass()
+}
+
+test fn layout_has_the_mast_and_no_blog() Void!Str {
+  let page = pages::home(pages::products()).to_str()
+  try testing::assert(page.contains("<p class=\"tagline\">I build things on computers</p>"), page)
+  try testing::assert(page.contains("<link rel=\"canonical\" href=\"https://akonwi.io/\">"), page)
+  try testing::assert(not page.contains("/blog/"), "no blog links")
+  try testing::assert(not page.contains("feed.xml"), "no feed")
+  testing::pass()
+}
+
+// Routes
+
+private fn app() dram::App {
+  let app = &mut dram::App::new()
+  pages::register(app)
+  app.*
+}
+
+test fn home_is_served() Void!Str {
+  let response = app().handle(dram::Request::new("GET", "/"))
+  try testing::assert(response.status == 200, "/: {response.status}")
+  testing::pass()
+}
+
+test fn the_blog_is_gone() Void!Str {
+  for path in ["/blog/oloo/", "/about/", "/projects/", "/tags/", "/feed.xml"] {
+    let response = app().handle(dram::Request::new("GET", path))
+    try testing::assert(response.status == 404, "{path}: {response.status}")
+  }
+  testing::pass()
+}

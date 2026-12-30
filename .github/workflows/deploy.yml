@@ -27,7 +27,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout blog repository
+      - name: Checkout site repository
         uses: actions/checkout@v7
 
       - name: Read the dope version from ard.toml
@@ -97,7 +97,7 @@ jobs:
           ard deps verify
 
       - name: Test
-        run: ard test blog_test.ard
+        run: ard test site_test.ard
 
       - name: Export site
         run: dope export . --out dist
@@ -107,7 +107,6 @@ jobs:
           cmp public/CNAME dist/CNAME
           test -f dist/404.html
           test -f dist/index.html
-          test -f dist/feed.xml
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5

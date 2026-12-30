@@ -1,0 +1,30 @@
+{
+ "comments": [
+  {
+   "id": "c439u",
+   "on": "n5j",
+   "board": "n5e",
+   "part": [3, 1, 0],
+   "at": [456, 414],
+   "thread": [
+    {
+     "by": "person",
+     "at": "2026-12-30T05:40:22Z",
+     "text": "rephrase the opening sentence to start as \"An infinite canvas where...\""
+    },
+    {
+     "by": "Kit",
+     "at": "2026-12-30T05:41:36Z",
+     "text": "Now “An infinite canvas where agents draw and people decide. …” on the board and in the site."
+    },
+    {"by": "person", "at": "2026-12-30T05:42:28Z", "text": "remoe the first person phrasing"},
+    {
+     "by": "Kit",
+     "at": "2026-12-30T05:42:52Z",
+     "text": "Now “An infinite canvas where agents draw and people decide. Revisit any edit, or compare a design with the running app pixel by pixel.” on the board and in the site. No first-person copy is left on the page."
+    }
+   ],
+   "addressed": true
+  }
+ ]
+}

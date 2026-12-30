@@ -1,0 +1,423 @@
+{
+ "vellum": 2,
+ "target": "web",
+ "uses": [
+  "../../../vellum/projects/mica/foundations.json",
+  "../../../vellum/projects/mica/components.json",
+  "../../../vellum/projects/mica/atoms.json",
+  "../../../vellum/projects/mica/compounds.json",
+  "../../../vellum/projects/mica/navigation.json",
+  "../../../vellum/projects/mica/overlays.json"
+ ],
+ "tokens": {
+  "mark-dark": 0,
+  "mark-light": 1
+ },
+ "themes": {"index-dark": {"appearance": "dark", "extends": "dark", "values": {"mark-dark": 1, "mark-light": 0}}},
+ "components": {
+  "Entry": {
+   "name": "Entry",
+   "props": {
+    "copy": "Description",
+    "format": "row",
+    "links": "none",
+    "mark": "products/kit.png",
+    "title": "Kit",
+    "night": "appearance/app-icon.png"
+   },
+   "children": [
+    {
+     "name": "Identity",
+     "style": {"align": "center", "gap": "$space-sm", "width": 184},
+     "children": [
+      {"image": "{mark}", "name": "Mark", "style": {"radius": 0, "width": 44, "opacity": "$mark-light"}},
+      {
+       "name": "Title",
+       "slot": "title",
+       "style": {"color": "$color-text", "font": "$font-body", "size": "$text-xl", "tracking": -0.035, "weight": 600},
+       "text": "Kit"
+      },
+      {
+       "id": "n5v",
+       "image": "{night}",
+       "name": "Night",
+       "style": {"opacity": "$mark-dark", "pin": {"left": 0, "top": 0}, "width": 44}
+      }
+     ]
+    },
+    {
+     "children": [
+      {
+       "name": "Copy",
+       "slot": "copy",
+       "style": {
+        "color": "$color-text-muted",
+        "font": "$font-body",
+        "line_height": 24,
+        "size": "$text-lg",
+        "wrap": true
+       },
+       "text": "Description"
+      },
+      {
+       "children": [
+        {
+         "name": "Website",
+         "style": {"color": "$color-accent", "font": "$font-body", "size": "$text-md", "weight": 500},
+         "text": "Kit site ↗"
+        },
+        {
+         "name": "Surf",
+         "style": {"color": "$color-accent", "font": "$font-body", "hidden": true, "size": "$text-md", "weight": 500},
+         "text": "use.surf ↗"
+        },
+        {
+         "name": "Store",
+         "style": {"color": "$color-accent", "font": "$font-body", "hidden": true, "size": "$text-md", "weight": 500},
+         "text": "App Store ↗"
+        }
+       ],
+       "name": "Destinations",
+       "style": {"gap": "$space-md", "hidden": true}
+      }
+     ],
+     "name": "Body",
+     "style": {"align": "stretch", "basis": 0, "gap": "$space-sm", "grow": 1, "layout": "column"}
+    }
+   ],
+   "style": {
+    "align": "start",
+    "border_top": {"color": "$color-border", "width": 1},
+    "gap": "$space-lg",
+    "padding": ["$space-lg", 0],
+    "width": "full"
+   },
+   "variants": [
+    {"parts": {"Destinations": {"hidden": false}}, "when": {"links": "kit"}},
+    {
+     "parts": {
+      "Destinations": {"hidden": false},
+      "Store": {"hidden": false},
+      "Surf": {"hidden": false},
+      "Website": {"hidden": true}
+     },
+     "when": {"links": "surf"}
+    },
+    {"parts": {"Destinations": {"hidden": true}}, "when": {"links": "none"}},
+    {
+     "parts": {"Body": {"basis": "auto", "grow": 0}},
+     "style": {"align": "stretch", "gap": "$space-sm", "layout": "column"},
+     "when": {"format": "phone"}
+    },
+    {
+     "parts": {
+      "Body": {"basis": "auto", "grow": 0},
+      "Identity": {"align": "start", "layout": "column", "width": "full"},
+      "Mark": {"radius": 14, "width": 64}
+     },
+     "style": {
+      "align": "stretch",
+      "border": {"color": "$color-border", "width": 1},
+      "fill": "$color-surface-raised",
+      "gap": "$space-md",
+      "layout": "column",
+      "padding": "$space-lg"
+     },
+     "when": {"format": "tile"}
+    },
+    {"style": {"layout": "row"}, "when": {"format": "row"}}
+   ]
+  },
+  "Mast": {
+   "name": "Mast",
+   "children": [
+    {
+     "children": [
+      {
+       "style": {"color": "$color-text", "font": "$font-body", "size": 36, "tracking": -0.05, "weight": 700},
+       "text": "akonwi"
+      },
+      {
+       "name": "github.com/akonwi",
+       "style": {"color": "$color-accent", "font": "$font-body", "size": "$text-lg", "weight": 500},
+       "text": "GitHub ↗"
+      }
+     ],
+     "style": {"align": "center", "justify": "between", "width": "full"}
+    },
+    {
+     "style": {"color": "$color-text-muted", "font": "$font-body", "line_height": 24, "size": "$text-lg", "wrap": true},
+     "text": "I build things on computers"
+    }
+   ],
+   "style": {"align": "stretch", "gap": "$space-xs", "layout": "column", "width": "full"}
+  },
+  "Index": {
+   "name": "Index",
+   "props": {"format": "row"},
+   "children": [
+    {
+     "component": "Entry",
+     "props": {
+      "copy": "A workspace for you and coding agents. See files, diffs and review notes side by side. One session runs on your server across the terminal, Mac app, iPhone and editor.",
+      "format": "{format}",
+      "links": "kit",
+      "mark": "appearance/app-icon-light.png",
+      "night": "appearance/app-icon.png"
+     }
+    },
+    {
+     "component": "Entry",
+     "props": {
+      "copy": "An email app that just works. Easily manage and organize your email. Works with Gmail.",
+      "format": "{format}",
+      "mark": "appearance/cubby-icon-composer-light.png",
+      "title": "Cubby",
+      "night": "appearance/cubby-icon-composer-dark.png"
+     }
+    },
+    {
+     "component": "Entry",
+     "props": {
+      "copy": "The browser that Apple devices deserve. It’s intuitive, private, fast, and syncs over iCloud for Mac and iPhone.",
+      "format": "{format}",
+      "links": "surf",
+      "mark": "appearance/Surf-Default.png",
+      "title": "Surf",
+      "night": "appearance/Surf-Dark.png"
+     }
+    },
+    {
+     "component": "Entry",
+     "props": {
+      "copy": "An infinite canvas where agents draw and people decide. Revisit any edit, or compare a design with the running app pixel by pixel.",
+      "format": "{format}",
+      "mark": "appearance/Default-1024.png",
+      "title": "Vellum",
+      "night": "appearance/Dark-1024.png"
+     }
+    }
+   ],
+   "style": {"align": "stretch", "layout": "column", "width": "full"}
+  },
+  "Shelf": {
+   "name": "Shelf",
+   "props": {"view": "wide"},
+   "children": [
+    {
+     "children": [
+      {
+       "children": [
+        {
+         "style": {"color": "$color-text", "font": "$font-body", "size": 56, "tracking": -0.05, "weight": 700},
+         "text": "Kit"
+        },
+        {
+         "style": {
+          "color": "$color-text",
+          "font": "$font-body",
+          "size": "$text-xl",
+          "tracking": -0.02,
+          "weight": 500,
+          "width": "full",
+          "wrap": true
+         },
+         "text": "A workspace for you and coding agents."
+        },
+        {
+         "style": {
+          "color": "$color-text-muted",
+          "font": "$font-body",
+          "line_height": 24,
+          "size": "$text-lg",
+          "width": "full",
+          "wrap": true
+         },
+         "text": "Review files and diffs alongside the agent. Your session runs on your server, so you can switch between the terminal, Mac app, iPhone and editor."
+        },
+        {"component": "Button", "name": "akonwi.io/kit/", "props": {"label": "Visit Kit ↗", "variant": "primary"}}
+       ],
+       "name": "Pitch",
+       "style": {"align": "start", "gap": "$space-md", "layout": "column", "width": 366}
+      },
+      {"image": "products/mac.png", "name": "App", "style": {"width": 576}}
+     ],
+     "name": "Feature",
+     "style": {
+      "align": "center",
+      "fill": "$accent-3",
+      "gap": "$space-lg",
+      "justify": "between",
+      "padding": 32,
+      "width": "full"
+     }
+    },
+    {
+     "children": [
+      {
+       "component": "Entry",
+       "props": {
+        "copy": "My mail server runs on Cloudflare Workers, Durable Objects and R2. Mail stays in my inbox until I mark it done.",
+        "format": "tile",
+        "mark": "products/cubby.png",
+        "title": "Cubby",
+        "night": "appearance/cubby-icon-composer-dark.png"
+       },
+       "style": {"width": 344}
+      },
+      {
+       "component": "Entry",
+       "props": {
+        "copy": "A WebKit browser for Mac and iPhone. Tabs live in the sidebar and sync over iCloud. Content blocking is built in.",
+        "format": "tile",
+        "links": "surf",
+        "mark": "products/surf.png",
+        "title": "Surf",
+        "night": "appearance/Surf-Dark.png"
+       },
+       "style": {"width": 344}
+      },
+      {
+       "component": "Entry",
+       "props": {
+        "copy": "A Mac canvas where agents draw and people decide. Revisit any edit or compare the design with the app pixel by pixel.",
+        "format": "tile",
+        "mark": "products/vellum.png",
+        "title": "Vellum",
+        "night": "appearance/Dark-1024.png"
+       },
+       "style": {"width": 344}
+      }
+     ],
+     "name": "Grid",
+     "style": {"align": "stretch", "gap": "$space-md", "width": "full"}
+    }
+   ],
+   "style": {"align": "stretch", "gap": "$space-md", "layout": "column", "width": "full"},
+   "variants": [
+    {
+     "parts": {
+      "App": {"width": 296},
+      "Feature": {"layout": "column", "padding": "$space-lg"},
+      "Grid": {"layout": "column"},
+      "Pitch": {"width": "full"}
+     },
+     "when": {"view": "phone"}
+    },
+    {"parts": {"Grid": {"layout": "row"}}, "when": {"view": "wide"}}
+   ]
+  }
+ },
+ "boards": [
+  {
+   "id": "nb",
+   "name": "Today · live homepage",
+   "style": {"layout": "column", "width": 1280},
+   "children": [
+    {"id": "n5d", "image": "reference/today.png", "style": {"width": 1280}}
+   ],
+   "at": [0, 0]
+  },
+  {
+   "id": "n5e",
+   "name": "Home · A and B",
+   "style": {
+    "layout": "row",
+    "width": 3516,
+    "align": "start",
+    "fill": "$color-fill-active",
+    "gap": "$space-2xl",
+    "padding": 32
+   },
+   "at": [1400, 0],
+   "children": [
+    {
+     "id": "n5f",
+     "children": [
+      {
+       "id": "n5g",
+       "style": {"color": "$color-text", "font": "$font-body", "size": 20, "weight": 500},
+       "text": "A   /   Index     ·     Give each product a row and link only to what’s public."
+      },
+      {
+       "id": "n5h",
+       "children": [
+        {"id": "n5i", "component": "Mast"},
+        {"id": "n5j", "component": "Index"}
+       ],
+       "name": "A desktop",
+       "style": {
+        "fill": "$color-surface",
+        "gap": "$space-xl",
+        "layout": "column",
+        "padding": ["$space-2xl", 240],
+        "width": 1280
+       }
+      },
+      {
+       "id": "n5k",
+       "children": [
+        {"id": "n5l", "component": "Mast"},
+        {"id": "n5m", "component": "Index", "props": {"format": "phone"}}
+       ],
+       "name": "A mobile",
+       "style": {
+        "fill": "$color-surface",
+        "gap": "$space-lg",
+        "layout": "column",
+        "padding": ["$space-xl", "$space-lg"],
+        "width": 390,
+        "pin": {"right": 0, "top": 48}
+       }
+      }
+     ],
+     "name": "A · Index",
+     "style": {"gap": "$space-lg", "layout": "column", "width": 1694, "height": 1060}
+    },
+    {
+     "id": "n5n",
+     "children": [
+      {
+       "id": "n5o",
+       "style": {"color": "$color-text", "font": "$font-body", "size": 20, "weight": 500},
+       "text": "B   /   Shelf     ·     Show Kit in use, then give the other three tools their own cards."
+      },
+      {
+       "id": "n5p",
+       "children": [
+        {"id": "n5q", "component": "Mast"},
+        {"id": "n5r", "component": "Shelf"}
+       ],
+       "name": "B desktop",
+       "style": {
+        "fill": "$color-surface",
+        "gap": "$space-xl",
+        "layout": "column",
+        "padding": ["$space-xl", 108],
+        "width": 1280
+       }
+      },
+      {
+       "id": "n5s",
+       "children": [
+        {"id": "n5t", "component": "Mast"},
+        {"id": "n5u", "component": "Shelf", "props": {"view": "phone"}}
+       ],
+       "name": "B mobile",
+       "style": {
+        "fill": "$color-surface",
+        "gap": "$space-lg",
+        "layout": "column",
+        "padding": ["$space-xl", 23],
+        "width": 390,
+        "pin": {"right": 0, "top": 48}
+       }
+      }
+     ],
+     "name": "B · Shelf",
+     "style": {"gap": "$space-lg", "layout": "column", "width": 1694, "height": 1650}
+    }
+   ]
+  }
+ ]
+}

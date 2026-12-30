@@ -1,201 +1,126 @@
-/* akonwi.github.io — "quiet" theme on top of mica.
-   All colors are mica roles/steps; dark mode comes free via light-dark(). */
+/* akonwi.io — a software index on top of mica.
+   Every value is a mica token; dark mode comes from mica's light-dark() roles.
+   Design: Vellum project "akonwi.io", explorations/home, direction A · Index. */
 
-:root {
-  --font-body: "Geist", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+/* ---- page ---- */
 
-  /* syntax highlighting, modernized onto light-dark() */
-  --code-comment: light-dark(#6a737d, #8b949e);
-  --code-keyword: light-dark(#d73a49, #ff7b72);
-  --code-string: light-dark(#032f62, #a5d6ff);
-  --code-title: light-dark(#6f42c1, #d2a8ff);
-  --code-number: light-dark(#005cc5, #79c0ff);
-}
-
-/* ---- shell ---- */
-
-.container {
-  --max: 44rem;
+.page {
   --gutter: var(--space-lg);
-  padding-block: var(--space-lg) var(--space-2xl);
+  --max: calc(50rem + 2 * var(--gutter));
+  padding-block: var(--space-xl);
 }
 
-.site-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-md);
-  flex-wrap: wrap;
-  padding-block-end: var(--space-md);
-  border-block-end: 1px solid var(--color-border);
+.shell {
+  --gap: var(--space-lg);
 }
 
-.wordmark {
-  font-size: 1.125rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--color-text);
-  text-decoration: none;
-}
+@media (min-width: 40rem) {
+  .page {
+    padding-block: var(--space-2xl);
+  }
 
-.site-header nav {
-  display: flex;
-  gap: 1.25rem;
-}
-
-.site-header nav a {
-  font-size: 0.875rem;
-  color: var(--color-text-muted);
-  text-decoration: none;
-}
-
-.site-header nav a:hover {
-  color: var(--color-accent);
-}
-
-/* active nav link — aria-current is injected at build time */
-.site-header nav a[aria-current="page"] {
-  color: var(--color-text);
-  font-weight: 500;
-}
-
-.content {
-  padding-block: var(--space-lg);
-}
-
-.site-footer {
-  padding-block-start: var(--space-md);
-  border-block-start: 1px solid var(--color-border);
-}
-
-.site-footer p {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: var(--color-text-muted);
-}
-
-/* ---- home: post index as rows ---- */
-
-.posts {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.post-row a {
-  display: grid;
-  grid-template-columns: 7.5rem 1fr;
-  gap: var(--space-md);
-  align-items: baseline;
-  padding-block: 0.85rem;
-  border-block-end: 1px solid var(--color-border);
-  text-decoration: none;
-}
-
-.post-date {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: var(--color-text-muted);
-  white-space: nowrap;
-}
-
-.post-title {
-  font-weight: 500;
-  color: var(--color-text);
-}
-
-.post-row a:hover .post-title {
-  color: var(--color-accent);
-}
-
-/* ---- post + pages ---- */
-
-.post-header h1,
-.post-header h2 {
-  font-size: clamp(1.75rem, 4.5vw, 2.5rem);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
-  margin: 0;
-}
-
-.meta {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--color-text-muted);
-  margin-block: var(--space-xs) 0;
-}
-
-.post-header {
-  margin-block-end: var(--space-xl);
-}
-
-.post-content {
-  line-height: 1.65;
-}
-
-.post-content a {
-  color: var(--color-text);
-  text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 2px;
-}
-
-.post-content a:hover {
-  color: var(--color-accent);
-}
-
-.post-content blockquote {
-  margin: var(--space-md) 0;
-  padding: 0.25rem 0 0.25rem var(--space-md);
-  border-inline-start: 2px solid var(--color-accent);
-  color: var(--color-text-muted);
-}
-
-.post-content pre {
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  line-height: 1.55;
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-border);
-  padding: var(--space-sm) var(--space-md);
-  overflow-x: auto;
-}
-
-.post-content img {
-  border: 1px solid var(--color-border);
-}
-
-/* ---- narrow screens: date stacks above title ---- */
-
-@media (max-width: 520px) {
-  .post-row a {
-    grid-template-columns: 1fr;
-    gap: 0.15rem;
+  .shell {
+    --gap: var(--space-xl);
   }
 }
 
-/* ---- tags + drafts ---- */
-
-.post-tags a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+/* accent links, without mica's default underline until hover */
+:where(a:any-link) {
+  color: var(--color-accent);
+  font-weight: 500;
+  text-decoration-line: none;
 }
 
-.post-tags a:hover {
-  color: var(--color-accent);
+:where(a:any-link):hover {
+  text-decoration-line: underline;
 }
 
-/* unpublished posts, shown only with BLOG_DRAFTS=1 under `dope dev` */
-.draft-badge {
-  margin-inline-start: var(--space-xs);
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--color-accent);
+/* ---- mast ---- */
+
+.mast {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.wordmark {
+  margin: 0;
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+}
+
+.wordmark a {
+  color: var(--color-text);
+  font-weight: inherit;
+  text-decoration: none;
+}
+
+.github {
+  font-size: var(--text-lg);
+  line-height: normal;
+}
+
+.tagline {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-lg);
+}
+
+/* ---- index ---- */
+
+.index {
+  --list-row-padding: var(--space-lg);
+  border-block-start: 1px solid var(--color-border);
+}
+
+/* the divider sits inside the row's padding, as on the board */
+.index > .entry {
+  padding-block-start: calc(var(--space-lg) - 1px);
+}
+
+.entry m-sidecar {
+  --side-width: 11.5rem;
+  column-gap: var(--space-lg);
+  row-gap: var(--space-sm);
+  align-items: flex-start;
+}
+
+.entry-identity {
+  flex-grow: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.entry-mark {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+}
+
+.entry-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+
+.entry-copy {
+  color: var(--color-text-muted);
+  font-size: var(--text-lg);
+}
+
+.entry-links {
+  font-size: var(--text-md);
+  line-height: normal;
+}
+
+/* ---- 404 ---- */
+
+.missing {
+  padding-block-start: var(--space-lg);
+  border-block-start: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--text-lg);
 }
