@@ -40,9 +40,10 @@ check("CNAME is akonwi.io", readFileSync(join(DIST, "CNAME"), "utf8").trim() ===
 
 const html = readFileSync(join(DIST, "index.html"), "utf8");
 const broken = [...html.matchAll(/\s(?:href|src|srcset)="(\/[^"]*)"/g)]
-  .map(([, link]) => link).filter((link) => link !== "/" && !existsSync(join(DIST, link)));
+  .map(([, link]) => link).filter((link) => link !== "/" && !existsSync(join(DIST, link.split(/[?#]/)[0])));
 check("every internal link resolves", broken.length === 0, broken.join(", "));
 check("no blog, feed or analytics", !/\/blog\/|feed\.xml|google-analytics|_gaq/.test(html));
+check("stylesheets are fingerprinted", /href="\/css\/mica\.css\?v=[0-9a-f]{8}"/.test(html) && /href="\/css\/style\.css\?v=[0-9a-f]{8}"/.test(html));
 const notFound = readFileSync(join(DIST, "404.html"), "utf8");
 check("404.html doesn't name a path", !/__dope_export_missing__|missing__/.test(notFound));
 

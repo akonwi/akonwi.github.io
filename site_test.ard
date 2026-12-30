@@ -92,3 +92,13 @@ test fn the_blog_is_gone() Void!Str {
   }
   testing::pass()
 }
+
+test fn stylesheets_carry_a_content_fingerprint() Void!Str {
+  let page = pages::home(pages::products()).to_str()
+  for path in ["/css/mica.css", "/css/style.css"] {
+    let url = pages::asset(path)
+    try testing::assert(url.starts_with("{path}?v=") and url.size() == path.size() + 11, url)
+    try testing::assert(page.contains("href=\"{url}\""), "{path} is linked with its fingerprint")
+  }
+  testing::pass()
+}

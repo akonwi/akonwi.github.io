@@ -11,7 +11,7 @@ Repository guidance for coding agents working in this project.
 ## URLs
 - `/` — the index.
 - `/404.html` — the not-found page (the app's not-found handler, exported by `dope export`), served for every other path, including the retired `/blog/…`, `/about/`, `/projects/`, `/tags/…` and `/feed.xml`. It must not show the request path: the export renders it once, for a made-up path.
-- `/css/*`, `/icons/*`, `/CNAME` — from `public/`.
+- `/css/*`, `/icons/*`, `/CNAME` — from `public/`. Pages link stylesheets through `pages::asset`, which adds `?v=<crc32 of the file>` so a deploy reaches browsers that cached the last version (GitHub Pages sends `max-age=14400`). Link any new CSS or JS the same way.
 - Canonical URLs use `https://akonwi.io`.
 
 ## Layout

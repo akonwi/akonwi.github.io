@@ -1,8 +1,15 @@
 // Routes and page components.
 
+use ard/embed
+
 use dope
 use dope/html as h
 use dram
+use go:fmt
+use go:hash/crc32
+
+// public/, to fingerprint the stylesheets the pages link.
+let public = embed::fs(["public"])
 
 let SITE_TITLE = "akonwi"
 let SITE_URL = "https://akonwi.io"
@@ -88,6 +95,16 @@ fn not_found(request: dram::Request, response: &mut dram::Response) {
 // Components
 // ============================================================
 
+// A public/ file's URL with a fingerprint of its contents, so a deploy that
+// changes it reaches browsers that cached the last one (GitHub Pages lets
+// them keep files for 4 hours).
+fn asset(path: Str) Str {
+  match public.read_file("public{path}") {
+    ok(bytes) => "{path}?v={fmt::Sprintf("%08x", crc32::ChecksumIEEE(bytes))}",
+    err => path,
+  }
+}
+
 // A link out, with an arrow screen readers skip.
 fn outbound(label: Str, href: Str, class: Str?) h::Html {
   h::a(
@@ -104,8 +121,8 @@ fn layout(title: Str, path: Str, body: [h::Html]) h::Html {
     head: [
       h::meta(name: "description", content: DESCRIPTION),
       h::link(rel: "canonical", href: "{SITE_URL}{path}"),
-      h::stylesheet("/css/mica.css"),
-      h::stylesheet("/css/style.css"),
+      h::stylesheet(asset("/css/mica.css")),
+      h::stylesheet(asset("/css/style.css")),
     ],
     body: [
       h::el(
